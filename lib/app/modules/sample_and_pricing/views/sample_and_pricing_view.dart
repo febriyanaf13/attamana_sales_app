@@ -12,6 +12,7 @@ import 'sample_form_view.dart';
 /// VERSI 49: Sample & Pricing — list milik sales + monitoring status.
 /// Input & edit dari aplikasi; approval, R&D, pricing tetap di web.
 /// VERSI 61: kirim sample & update status hasil pelanggan dari halaman detail (badge di kartu sebagai penanda).
+/// VERSI 67: kartu menampilkan progres ringkas per langkah (lihat _ProgresRingkas).
 class SampleAndPricingView extends GetView<SampleAndPricingController> {
   const SampleAndPricingView({Key? key}) : super(key: key);
 
@@ -227,7 +228,11 @@ class _SampleCard extends StatelessWidget {
                     ],
                   ],
                 ),
-                if (s.statusKode == 'PROSES' || s.progres > 0) ...[
+                // VERSI 67: progres ringkas per langkah (segmen per langkah + jumlah selesai)
+                if (s.langkahRingkas.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _ProgresRingkas(s: s),
+                ] else if (s.statusKode == 'PROSES' || s.progres > 0) ...[
                   const SizedBox(height: 8),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(4),
@@ -244,6 +249,67 @@ class _SampleCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// VERSI 67: progres ringkas di kartu list — satu segmen per langkah (isi = progres langkah, warna = status),
+/// lalu "n/m langkah selesai" dan persen keseluruhan. Detail ada di halaman Progres Sample.
+class _ProgresRingkas extends StatelessWidget {
+  const _ProgresRingkas({required this.s});
+
+  final SampleItem s;
+
+  @override
+  Widget build(BuildContext context) {
+    final langkah = s.langkahRingkas;
+    final selesai = langkah.where((l) => l.status == 'DONE').length;
+    final jalan = langkah.where((l) => l.status == 'PROGRESS').map((l) => l.nama).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: List.generate(langkah.length, (i) {
+            final l = langkah[i];
+            final w = warnaStatusLangkah(l.status);
+            return Expanded(
+              child: Tooltip(
+                message: '${l.nama}: ${l.progres}%',
+                child: Container(
+                  height: 6,
+                  margin: EdgeInsets.only(right: i == langkah.length - 1 ? 0 : 3),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: (l.progres / 100).clamp(0.0, 1.0).toDouble(),
+                      minHeight: 6,
+                      backgroundColor: kSlate100,
+                      valueColor: AlwaysStoppedAnimation<Color>(w),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 5),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                jalan.isNotEmpty && selesai < langkah.length
+                    ? '$selesai/${langkah.length} langkah selesai • proses: ${jalan.join(', ')}'
+                    : '$selesai/${langkah.length} langkah selesai',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, color: kSlate500, fontWeight: FontWeight.w600),
+              ),
+            ),
+            Text('${s.progres}%',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: s.progres >= 100 ? kHijau : kSlate700)),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -20,6 +20,9 @@ class SampleProvider extends GetConnect {
 
   Future<Response> getDetail(int id) => get('${Api.sample}/$id', headers: headers, query: {'userid': userId});
 
+  /// VERSI 67: progres detail (langkah, sub-tahapan, lampiran, riwayat), hanya baca
+  Future<Response> getProgres(int id) => get('${Api.sample}/$id/progres', headers: headers, query: {'userid': userId});
+
   Future<Response> getMaster() => get(Api.sampleMaster, headers: headers);
 
   Future<Response> getCustomer(String cari) => get(Api.sampleCustomer, headers: headers, query: {'cari': cari});

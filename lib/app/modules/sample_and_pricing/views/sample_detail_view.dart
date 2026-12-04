@@ -8,11 +8,14 @@ import '../models/sample.dart';
 import '../providers/sample_provider.dart';
 import 'sample_aksi_view.dart';
 import 'sample_and_pricing_view.dart';
+import 'sample_progres_view.dart';
 
 /// VERSI 49: detail & monitoring 1 sample — status, approval, langkah R&D (rendering, pricing, pembuatan, QC),
 /// harga jual, pengiriman sample, feedback pelanggan, data input sales.
 /// VERSI 61: tombol "Kirim ke pelanggan" (status READY TO DELIVERED) dan "Update status" APPROVED / REVISI / FAIL
 /// (status DELIVERED SAMPLE TO CUSTOMER), sama dengan menu Aksi di daftar Sample web.
+/// VERSI 67: kartu langkah menampilkan jumlah sub selesai & lampiran; ketuk langkah / "Lihat detail" membuka
+/// halaman Progres Sample (sub-tahapan, lampiran gambar / PDF, riwayat), hanya baca.
 class SampleDetailView extends StatefulWidget {
   const SampleDetailView({super.key, required this.sampleId, this.kode = ''});
 
@@ -85,6 +88,12 @@ class _SampleDetailViewState extends State<SampleDetailView> {
     berubah = true;
     dialogSuccess('Berhasil', pesan);
     _muat();
+  }
+
+  /// VERSI 67: halaman progres detail (hanya baca); detail dimuat ulang saat kembali supaya progres terbaru ikut tampil
+  Future<void> _progres([int? taskId]) async {
+    await bukaProgresSample(context, sampleId: widget.sampleId, kode: teksDari(d?['kode_sample']), fokusTaskId: taskId);
+    if (mounted) _muat();
   }
 
   Widget? _tombolAksi() {
@@ -195,7 +204,11 @@ class _SampleDetailViewState extends State<SampleDetailView> {
                     ),
                     if (langkah.isNotEmpty) ...[
                       const SizedBox(height: 10),
-                      SalesQtyBar(label: 'Progres pembuatan sample (%)', nilai: angkaDari(d['progres']), total: 100, warna: w),
+                      // VERSI 67: ketuk batang progres untuk membuka progres detail
+                      InkWell(
+                        onTap: () => _progres(),
+                        child: SalesQtyBar(label: 'Progres pembuatan sample (%)', nilai: angkaDari(d['progres']), total: 100, warna: w),
+                      ),
                     ],
                     if (teksDari(d['catatan_revisi']).isNotEmpty) ...[
                       const SizedBox(height: 6),
@@ -274,7 +287,16 @@ class _SampleDetailViewState extends State<SampleDetailView> {
 
         // ---------------------------------------------- langkah R&D
         if (langkah.isNotEmpty) ...[
-          const SalesSectionTitle('Langkah pembuatan sample', ikon: Icons.science_outlined),
+          SalesSectionTitle('Langkah pembuatan sample',
+              ikon: Icons.science_outlined,
+              // VERSI 67: buka progres detail
+              aksi: TextButton.icon(
+                key: const Key('tombol_progres_detail'),
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 28), foregroundColor: kPrimaryColor),
+                onPressed: () => _progres(),
+                icon: const Icon(Icons.open_in_full_rounded, size: 15),
+                label: const Text('Lihat detail', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              )),
           SalesCard(
             child: Column(
               children: langkah.map((l) {
@@ -285,7 +307,13 @@ class _SampleDetailViewState extends State<SampleDetailView> {
                   if (teksDari(l['target_selesai']).isNotEmpty) 'target ${fmtTanggal(teksDari(l['target_selesai']))}',
                   if (teksDari(l['hasil']).isNotEmpty) 'hasil ${teksDari(l['hasil'])}',
                 ].join(' • ');
-                return Padding(
+                // VERSI 67: jumlah sub selesai & lampiran, ketuk untuk membuka langkah ini di progres detail
+                final nSub = intDari(l['jumlah_sub']);
+                final nLampiran = intDari(l['jumlah_lampiran']);
+                return InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _progres(l['task_id'] == null ? null : intDari(l['task_id'])),
+                  child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -294,6 +322,7 @@ class _SampleDetailViewState extends State<SampleDetailView> {
                         children: [
                           Expanded(child: Text(teksDari(l['nama']), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: kSlate900))),
                           SalesBadge(teks: st == 'DONE' ? 'Selesai' : (st == 'PROGRESS' ? 'Progress' : 'Belum mulai'), warna: wl),
+                          const Icon(Icons.chevron_right_rounded, size: 18, color: kSlate500),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -312,7 +341,19 @@ class _SampleDetailViewState extends State<SampleDetailView> {
                       ],
                       if (teksDari(l['catatan']).isNotEmpty)
                         Text(teksDari(l['catatan']), style: const TextStyle(fontSize: 12, color: kSlate700)),
+                      if (nSub > 0 || nLampiran > 0) ...[
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            if (nSub > 0) SalesBadge(teks: 'Sub ${intDari(l['sub_selesai'])}/$nSub done', warna: kUngu, ikon: Icons.checklist_rounded),
+                            if (nLampiran > 0) SalesBadge(teks: '$nLampiran lampiran', warna: kBiru, ikon: Icons.attach_file_rounded),
+                          ],
+                        ),
+                      ],
                     ],
+                  ),
                   ),
                 );
               }).toList(),
