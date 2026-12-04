@@ -383,8 +383,12 @@ class ActivityController extends GetxController {
                       'Tidak dapat terhubung ke server. Silakan periksa koneksi internet Anda dan coba lagi!',
                   btnOkText: 'Refresh Page',
                   btnOkOnPress: () async {
-                    final SplashController splashC =
-                        Get.find<SplashController>();
+                    // VERSI 70: halaman Splash sudah ditutup di sini, jadi Get.find<SplashController>()
+                    // gagal ("SplashController not found"). Pakai instance baru; reqToken() kini
+                    // mengisi versi aplikasi sendiri (lihat splash_controller.dart).
+                    final SplashController splashC = Get.isRegistered<SplashController>()
+                        ? Get.find<SplashController>()
+                        : SplashController();
                     await splashC.reqToken();
                     await Get.offNamed(Routes.ACTIVITY);
                   },

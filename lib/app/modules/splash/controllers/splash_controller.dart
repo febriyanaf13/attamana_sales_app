@@ -30,6 +30,14 @@ class SplashController extends GetxController {
 
   Future<void> reqToken() async {
     try {
+      // VERSI 70: versi aplikasi wajib terisi. reqToken() juga dipanggil dari luar splash
+      // (mis. ActivityController.postSimpanActivity memakai `SplashController().reqToken()`),
+      // dan instance baru itu belum menjalankan onInit/getVersionApp sehingga versi kosong
+      // -> server menjawab "Maaf aplikasi bukan versi terbaru". Ambil versi di sini bila kosong.
+      if (version.value.isEmpty) {
+        final info = await PackageInfo.fromPlatform();
+        version.value = info.version;
+      }
       final value = await LoginProvider()
           .reqToken('attamanacrm', 'febrimobile150708', version.value);
       if (kDebugMode) {
