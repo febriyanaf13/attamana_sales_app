@@ -3,9 +3,10 @@ import 'package:get/get.dart';
 import '../../../data/api/my_api.dart';
 import '../../../utils/constants.dart';
 import '../../../utils/string.dart';
+import '../../../data/api/api_client.dart';
 
 /// VERSI 51: API notifikasi & pendampingan activity untuk aplikasi sales.
-class NotifikasiProvider extends GetConnect {
+class NotifikasiProvider extends ApiClient {
   NotifikasiProvider() : super(timeout: const Duration(seconds: 30));
 
   Map<String, String> get headers => {

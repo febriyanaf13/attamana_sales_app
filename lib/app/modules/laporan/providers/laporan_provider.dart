@@ -2,8 +2,9 @@ import 'package:get/get.dart';
 
 import '../../../data/api/my_api.dart';
 import '../../../utils/constants.dart';
+import '../../../data/api/api_client.dart';
 
-class LaporanProvider extends GetConnect {
+class LaporanProvider extends ApiClient {
   var token = storage.read('token');
 
   Future<Response> getRiwayatAbsenTahunan(String userId, String tahun) {

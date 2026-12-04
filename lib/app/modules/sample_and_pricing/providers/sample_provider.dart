@@ -3,9 +3,10 @@ import 'package:get/get.dart';
 import '../../../data/api/my_api.dart';
 import '../../../utils/constants.dart';
 import '../../../utils/string.dart';
+import '../../../data/api/api_client.dart';
 
 /// VERSI 49: API Sample & Pricing untuk aplikasi sales.
-class SampleProvider extends GetConnect {
+class SampleProvider extends ApiClient {
   SampleProvider() : super(timeout: const Duration(seconds: 60));
 
   Map<String, String> get headers => {

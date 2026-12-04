@@ -4,8 +4,9 @@ import 'package:get/get.dart';
 import '../../../../data/api/my_api.dart';
 import '../../../../utils/constants.dart';
 import '../../../../utils/string.dart';
+import '../../../../data/api/api_client.dart';
 
-class SalesOrderProvider extends GetConnect {
+class SalesOrderProvider extends ApiClient {
   SalesOrderProvider() : super(timeout: const Duration(seconds: 30));
 
   // token dibaca setiap request (dulu disimpan sekali saat provider dibuat)

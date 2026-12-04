@@ -3,8 +3,9 @@ import 'package:attamana_salles_app/app/utils/constants.dart';
 import 'package:attamana_salles_app/app/utils/string.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import '../../../data/api/api_client.dart';
 
-class TerlambatProvider extends GetConnect {
+class TerlambatProvider extends ApiClient {
   var headers = {
     "Authorization": "Bearer ${storage.read(kToken)}",
     "Accept": "application/json"

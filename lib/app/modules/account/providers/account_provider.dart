@@ -4,8 +4,9 @@ import 'package:get/get_connect/connect.dart';
 import '../../../data/api/my_api.dart';
 import '../../../utils/constants.dart';
 import '../../../utils/string.dart';
+import '../../../data/api/api_client.dart';
 
-class AccountProvider extends GetConnect {
+class AccountProvider extends ApiClient {
   var headers = {
     "Authorization": "Bearer ${storage.read(kToken)}",
     "Accept": "application/json"

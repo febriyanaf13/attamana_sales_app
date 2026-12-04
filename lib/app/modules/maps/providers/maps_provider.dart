@@ -2,8 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
 import '../../../data/api/my_api.dart';
+import '../../../data/api/api_client.dart';
 
-class MapsProvider extends GetConnect {
+class MapsProvider extends ApiClient {
   Future<Response> getPoligonArea(int userId, String token) {
     var headers = {
       "Authorization": "Bearer $token",

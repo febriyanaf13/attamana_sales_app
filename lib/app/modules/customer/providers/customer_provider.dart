@@ -3,8 +3,9 @@ import 'package:get/get.dart';
 import '../../../data/api/my_api.dart';
 import '../../../utils/constants.dart';
 import '../../../utils/string.dart';
+import '../../../data/api/api_client.dart';
 
-class CustomerProvider extends GetConnect {
+class CustomerProvider extends ApiClient {
   // Ambil token terbaru dari storage untuk headers
   Map<String, String> get headers => {
         "Authorization": "Bearer ${storage.read(kToken)}",
