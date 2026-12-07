@@ -22,6 +22,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../components/custom_button.dart';
 import '../../../../components/custom_text_field.dart';
+import '../../../../data/api/my_api.dart';
 import '../../../../style/colors.dart';
 import '../../../../utils/constants.dart';
 import '../../../maps/models/lokasi_absen.dart';
@@ -328,47 +329,35 @@ class ActivityController extends GetxController {
         },
       };
       if (kDebugMode) {
-        print(body);
+        debugPrint('=== [SIMPAN ACTIVITY] REQUEST ===');
+        debugPrint('URL     : ${Api.simpanActivity}');
+        debugPrint('Payload : $body');
       }
-      print('coba cek error');
-
-      // ActivityProvider().postSimpanActivity(body).then((value) {
-      //   isLoadingSimpanActivity.toggle();
-      //
-      //   if (kDebugMode) {
-      //     print(value.body);
-      //   }
-      //
-      //   if (value.status.isOk) {
-      //     var success = value.body['success'];
-      //     var message = value.body['message'];
-      //     print(success);
-      //     if (success) {
-      //       Get.back();
-      //       getListActivity();
-      //       dialogSuccess('Success', message);
-      //     } else {
-      //       dialogWarning('Ops...', message);
-      //     }
-      //   } else if (value.status.isServerError) {
-      //     dialogError('Terjadi Kesalahan',
-      //         'Terjadi masalah pada server / koneksi internet lambat');
-      //   } else if (value.status.connectionError) {
-      //     dialogError('Koneksi Gagal',
-      //         'Tidak dapat terhubung ke server. Silakan periksa koneksi internet Anda dan coba lagi!');
-      //   }
-      // });
 
       ActivityProvider().postSimpanActivity(body).then((value) {
         isLoadingSimpanActivity.value = false;
+        if (kDebugMode) {
+          debugPrint('=== [SIMPAN ACTIVITY] RESPONSE ===');
+          debugPrint('URL         : ${value.request?.url}');
+          debugPrint('Status Code : ${value.statusCode} (${value.statusText})');
+          debugPrint('Body        : ${value.body}');
+          debugPrint('Raw Body    : ${value.bodyString}');
+          debugPrint('==================================');
+        }
         // VERSI 80.2: jawaban server dibaca lewat tanganiJawabanSimpan (aman untuk body bukan JSON / HTTP 4xx / 5xx)
         tanganiJawabanSimpan(value, onSukses: (message) {
           Get.until((route) => route.settings.name == Routes.ACTIVITY);
           getListActivity();
           dialogSuccess('Success', message);
         }, kirimUlang: () => postSimpanActivity(abaikanBentrok: true));
-      }).catchError((e) {
+      }).catchError((e, stackTrace) {
         isLoadingSimpanActivity.value = false;
+        if (kDebugMode) {
+          debugPrint('=== [SIMPAN ACTIVITY] ERROR ===');
+          debugPrint('Exception  : $e');
+          debugPrint('StackTrace : $stackTrace');
+          debugPrint('===============================');
+        }
         dialogError('Error', e.toString());
       });
     }

@@ -11,6 +11,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 // VERSI 78: approval jadwal kunjungan
 import '../modules/approval_kunjungan/views/approval_kunjungan_menu.dart';
 import '../modules/approval_kunjungan/views/approval_kunjungan_view.dart';
+import '../modules/notification/controllers/notification_controller.dart';
 import '../modules/notification/providers/notifikasi_provider.dart';
 import '../modules/pendampingan/views/pendampingan_view.dart';
 // VERSI 76: quotation
@@ -125,7 +126,20 @@ class NotifikasiService extends GetxService {
 
       // diketuk saat aplikasi tertutup -> dibuka setelah beranda siap
       final awal = await FirebaseMessaging.instance.getInitialMessage();
-      if (awal != null) _tujuanTertunda = awal.data;
+      if (awal != null) _tujuanTertunda = Map<String, dynamic>.from(awal.data);
+
+      // VERSI 82: notifikasi lokal (ditampilkan saat aplikasi terbuka) yang baru diketuk setelah aplikasi ditutup
+      if (_tujuanTertunda == null) {
+        final luncur = await _lokal.getNotificationAppLaunchDetails();
+        final payload = luncur?.notificationResponse?.payload;
+        if ((luncur?.didNotificationLaunchApp ?? false) && payload != null && payload.isNotEmpty) {
+          try {
+            _tujuanTertunda = Map<String, dynamic>.from(jsonDecode(payload));
+          } catch (_) {
+            _tujuanTertunda = <String, dynamic>{};
+          }
+        }
+      }
 
       FirebaseMessaging.instance.onTokenRefresh.listen((t) => _kirimToken(t));
     } catch (e) {
@@ -196,35 +210,32 @@ class NotifikasiService extends GetxService {
   }
 
   /// data push FCM: notif_id, tipe, ref_tabel, ref_id, url
+  ///
+  /// VERSI 82: notifikasi HP yang diketuk (aplikasi terbuka, di latar belakang, maupun tertutup) selalu membuka
+  /// menu Notifikasi. Notifikasi itu ditandai dibaca; halaman detail dibuka dari daftar (NotificationController.buka).
   void bukaDariData(Map<String, dynamic> d) {
     if (!_login) return;
-    final id = int.tryParse('${d['notif_id'] ?? ''}') ?? 0;
+    // aplikasi masih di splash / login (mis. baru dibuka dari latar belakang): tunggu beranda siap
+    final rute = Get.currentRoute;
+    if (rute.isEmpty || rute == Routes.SPLASH || rute == Routes.LOGIN) {
+      _tujuanTertunda = d;
+      return;
+    }
+    _tandaiDibaca(int.tryParse('${d['notif_id'] ?? ''}') ?? 0);
+    if (rute == Routes.NOTIFICATION) return;
+    Get.toNamed(Routes.NOTIFICATION);
+  }
+
+  /// VERSI 82: tandai notifikasi yang diketuk sebagai dibaca, lalu perbarui badge & daftar yang sedang terbuka
+  Future<void> _tandaiDibaca(int id) async {
     if (id > 0) {
-      NotifikasiProvider().baca(ids: [id]).then((_) => muatJumlah());
+      try {
+        await NotifikasiProvider().baca(ids: [id]);
+      } catch (_) {}
     }
-    final refTabel = '${d['ref_tabel'] ?? ''}';
-    final tipe = '${d['tipe'] ?? ''}';
-    final refId = int.tryParse('${d['ref_id'] ?? ''}') ?? 0;
-    String halaman = '';
-    if (refTabel == 'pesanans' && refId > 0) {
-      halaman = 'SO_TRACKING';
-    } else if (refTabel == 'kunjungans' && tipe == 'PENDAMPINGAN') {
-      halaman = 'PENDAMPINGAN';
-    } else if (_perluApprovalKunjungan(refTabel, tipe)) {
-      // VERSI 78: jadwal (tanggal diubah) / lokasi yang perlu keputusan Sales Manager -> halaman Approval Kunjungan
-      halaman = 'APPROVAL_KUNJUNGAN';
-    } else if (refTabel == 'kunjungans') {
-      halaman = 'ACTIVITY';
-    } else if (refTabel == 'samples' && refId > 0) {
-      halaman = 'SAMPLE';
-    } else if (refTabel == 'quotations' && refId > 0) {
-      // VERSI 76: quotation baru -> halaman approval; lainnya -> detail
-      halaman = tipe == 'QUOTATION_APPROVAL' ? 'QUOTATION_APPROVAL' : 'QUOTATION';
-    }
-    if (halaman.isEmpty) {
-      Get.toNamed(Routes.NOTIFICATION);
-    } else {
-      bukaHalaman(halaman, refId);
+    muatJumlah();
+    if (Get.isRegistered<NotificationController>()) {
+      Get.find<NotificationController>().muatUlang();
     }
   }
 
