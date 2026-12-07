@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import '../../sales_module/shared/sales_ui.dart';
 
@@ -195,4 +196,21 @@ String fmtRupiahRingkas(double v) {
   if (v.abs() >= 1000000000) return 'Rp ${fmtAngka((v / 1000000000 * 10).round() / 10)} M';
   if (v.abs() >= 1000000) return 'Rp ${fmtAngka((v / 1000000 * 10).round() / 10)} jt';
   return fmtRupiah(v);
+}
+
+/// VERSI 76 (revisi): pesan gagal API yang selalu berisi. Laravel menjawab route yang tidak ada dengan
+/// HTTP 404 + {"message": ""}, sehingga dulu muncul popup "Ops..." tanpa pesan.
+String pesanGagalApi(Response r, String bawaan) {
+  if (r.status.connectionError) return 'Jaringan internet bermasalah, silahkan cek koneksi internet!';
+  final b = r.body;
+  if (b is Map) {
+    final m = '${b['message'] ?? b['status'] ?? ''}'.trim();
+    if (m.isNotEmpty) return m;
+  }
+  final kode = r.statusCode;
+  if (kode == 404 || kode == 405) {
+    return 'Fitur quotation belum aktif di server (HTTP $kode). Hubungi admin untuk memasang update web quotation (versi 76).';
+  }
+  if (kode != null && kode >= 500) return '$bawaan. Terjadi kesalahan di server (HTTP $kode).';
+  return kode == null ? bawaan : '$bawaan (HTTP $kode).';
 }

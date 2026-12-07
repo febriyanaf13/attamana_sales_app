@@ -46,7 +46,7 @@ class _QuotationDetailViewState extends State<QuotationDetailView> {
       } else if (r.status.connectionError) {
         error = 'Jaringan internet bermasalah, silahkan cek koneksi internet!';
       } else {
-        error = body is Map ? '${body['message'] ?? body['status'] ?? 'Gagal memuat quotation'}' : 'Gagal memuat quotation';
+        error = pesanGagalApi(r, 'Gagal memuat quotation');
       }
     });
   }

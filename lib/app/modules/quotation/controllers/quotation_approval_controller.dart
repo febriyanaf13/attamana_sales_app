@@ -146,7 +146,7 @@ class QuotationApprovalController extends GetxController {
           dialogError('Tidak ada koneksi', 'Jaringan internet bermasalah, silahkan cek koneksi internet!');
         } else {
           dialogWarning('Ops...',
-              body is Map ? '${body['message'] ?? body['status'] ?? 'Gagal memuat approval'}' : 'Gagal memuat approval');
+              pesanGagalApi(r, 'Gagal memuat approval'));
         }
       }
     });

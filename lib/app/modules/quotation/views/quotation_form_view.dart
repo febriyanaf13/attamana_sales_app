@@ -104,34 +104,7 @@ class QuotationFormView extends GetView<QuotationFormController> {
               SalesCard(
                 child: Column(
                   children: [
-                    if (controller.bisaPilihSales) ...[
-                      SalesPickerField(
-                          label: 'Sales', nilai: controller.salesNama.value, wajib: true, onTap: controller.pilihSales),
-                      const SizedBox(height: 14),
-                    ] else ...[
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 16,
-                            backgroundColor: kPrimaryColor.withOpacity(0.12),
-                            child: Text(inisial(controller.salesNama.value),
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: kPrimaryColor)),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('Sales', style: TextStyle(fontSize: 11, color: kSlate500)),
-                                Text(controller.salesNama.value.isEmpty ? '-' : controller.salesNama.value,
-                                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: kSlate900)),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                    ],
+                    // VERSI 76 (revisi): field Sales dihapus; sales = user yang login (dikirim server, sama dengan web)
                     SalesPickerField(
                       label: 'Customer',
                       nilai: controller.customerNama.value.isEmpty

@@ -70,6 +70,18 @@ class _Tiruan extends QuotationProvider {
   }
 }
 
+/// server tanpa route quotation (paket web v76 belum terpasang / route belum di-clear):
+/// Laravel menjawab HTTP 404 dengan {"message": ""}
+class _Server404 extends QuotationProvider {
+  Response get _404 => const Response(statusCode: 404, body: {'message': ''});
+
+  @override
+  Future<Response> getMaster() async => _404;
+
+  @override
+  Future<Response> getList(Map<String, String> query) async => _404;
+}
+
 final bool _buatContoh = Platform.environment.containsKey('BUAT_CONTOH');
 
 /// gambar contoh tampilan hanya dibuat bila BUAT_CONTOH diset (golden bergantung font & mesin)
@@ -220,7 +232,8 @@ void main() {
     Get.put<QuotationFormController>(c);
     await tester.pumpWidget(const GetMaterialApp(home: QuotationFormView()));
     await tester.pumpAndSettle();
-    expect(c.salesNama.value, 'PUTU APRILIA PADMI ADNYANA PUTRI');
+    // revisi v76: tidak ada field Sales; sales = user yang login (ditentukan server, sama dengan web)
+    expect(find.text('Sales'), findsNothing);
     expect(c.bankId.value, 18); // bank FAJ tercentang seperti web
 
     await tester.tap(find.text('Cari & pilih customer'));
@@ -256,6 +269,7 @@ void main() {
     final ok = await c.simpan();
     expect(ok, isTrue);
     final b = tiruan.dikirim['simpan'] as Map;
+    expect(b.containsKey('sales_id'), isFalse);
     expect(b['customer_id'], '188');
     expect(b['payment_terms'], '30');
     expect(b['delivery_lead_time'], '21');
@@ -265,5 +279,15 @@ void main() {
     expect(it['price'], '2350.5');
     expect(it['minimum_order'], '1500');
     expect(it['tax'], 11.0);
+  });
+
+  testWidgets('server belum punya API quotation (404 tanpa pesan): form tidak tampil kosong, pesan jelas', (tester) async {
+    await _ukuran(tester);
+    QuotationProvider.pabrik = () => _Server404();
+    Get.put<QuotationFormController>(QuotationFormController());
+    await tester.pumpWidget(const GetMaterialApp(home: QuotationFormView()));
+    await tester.pumpAndSettle();
+    expect(find.text('Cari & pilih customer'), findsNothing);
+    expect(find.textContaining('belum aktif di server (HTTP 404)'), findsOneWidget);
   });
 }

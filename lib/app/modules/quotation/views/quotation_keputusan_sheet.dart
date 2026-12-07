@@ -335,7 +335,7 @@ class _KeputusanSheetState extends State<_KeputusanSheet> {
     } else if (r.status.connectionError) {
       setState(() => error = 'Tidak ada koneksi internet. Coba lagi.');
     } else {
-      setState(() => error = body is Map ? '${body['message'] ?? body['status'] ?? 'Gagal diproses'}' : 'Gagal diproses');
+      setState(() => error = pesanGagalApi(r, 'Gagal diproses'));
     }
   }
 

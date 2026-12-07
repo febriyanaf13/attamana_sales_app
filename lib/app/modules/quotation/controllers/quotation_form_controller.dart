@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import '../../../components/custom_dialog.dart';
 import '../../../style/colors.dart';
 import '../../sales_module/shared/sales_ui.dart';
+import '../models/quotation.dart';
 import '../providers/quotation_provider.dart';
 
 /// angka isian: "1.500,5" -> "1500.5" (titik = ribuan, koma = desimal)
@@ -65,7 +66,7 @@ class BarisProduk {
 }
 
 /// VERSI 76: form Quotation baru — isian & aturan sama dengan Create Quotation di web
-/// (sales, customer + alamat, tanggal, available date, payment terms, tax inclusive, price FCA, delivery lead time, bank, produk).
+/// (customer + alamat; sales = user yang login, tanggal, available date, payment terms, tax inclusive, price FCA, delivery lead time, bank, produk).
 class QuotationFormController extends GetxController {
   final formKey = GlobalKey<FormState>();
   final cTanggal = TextEditingController(text: ymd(DateTime.now()));
@@ -76,8 +77,6 @@ class QuotationFormController extends GetxController {
   final cFob = TextEditingController();
   final cLeadCustom = TextEditingController();
 
-  var salesId = 0.obs;
-  var salesNama = ''.obs;
   var customerId = 0.obs;
   var customerNama = ''.obs;
   var customerKota = ''.obs;
@@ -87,7 +86,6 @@ class QuotationFormController extends GetxController {
   var bankId = 0.obs;
   var versiTanggal = 0.obs;
 
-  var listSales = <Map<String, dynamic>>[].obs;
   var listTerm = <Map<String, dynamic>>[].obs;
   var listTax = <Map<String, dynamic>>[].obs;
   var listLead = <Map<String, dynamic>>[].obs;
@@ -121,27 +119,19 @@ class QuotationFormController extends GetxController {
     final r = await _provider.getMaster();
     isLoading.value = false;
     if (!(r.status.isOk && r.body is Map && r.body['success'] == true)) {
-      gagalMuat.value = r.status.connectionError
-          ? 'Jaringan internet bermasalah, silahkan cek koneksi internet!'
-          : (r.body is Map ? '${r.body['message'] ?? r.body['status'] ?? 'Data form gagal dimuat'}' : 'Data form gagal dimuat');
+      // pesan selalu berisi, supaya form kosong (tanpa pilihan) tidak tampil saat API gagal
+      gagalMuat.value = pesanGagalApi(r, 'Data form gagal dimuat');
       return;
     }
     final d = Map<String, dynamic>.from(r.body['data']);
     List<Map<String, dynamic>> daftar(String k) =>
         (d[k] is List ? d[k] as List : []).map((e) => Map<String, dynamic>.from(e)).toList();
-    listSales.value = daftar('sales');
     listTerm.value = daftar('payment_terms');
     listTax.value = daftar('tax');
     listLead.value = daftar('delivery_lead_time');
     listBank.value = daftar('bank');
     taxDefault = angkaDari(d['tax_default']);
     bankId.value = intDari(d['bank_default']);
-    final sd = intDari(d['sales_default']);
-    final s = listSales.firstWhereOrNull((e) => intDari(e['sales_id']) == sd) ?? (listSales.length == 1 ? listSales.first : null);
-    if (s != null) {
-      salesId.value = intDari(s['sales_id']);
-      salesNama.value = teksDari(s['nama']);
-    }
     if (teksDari(d['tanggal_hari_ini']).isNotEmpty) {
       cTanggal.text = teksDari(d['tanggal_hari_ini']);
       cMulai.text = cTanggal.text;
@@ -149,8 +139,6 @@ class QuotationFormController extends GetxController {
       versiTanggal.value++;
     }
   }
-
-  bool get bisaPilihSales => listSales.length > 1;
 
   String get labelTerm {
     final t = listTerm.firstWhereOrNull((e) => teksDari(e['hari']) == paymentTerm.value);
@@ -178,14 +166,6 @@ class QuotationFormController extends GetxController {
 
   // ------------------------------------------------------------------ pilihan
 
-  Future<void> pilihSales() async {
-    final h = await pilihDariDaftar<Map<String, dynamic>>(
-        judul: 'Pilih sales', data: listSales, label: (e) => teksDari(e['nama']), subLabel: (e) => teksDari(e['nik']));
-    if (h == null) return;
-    salesId.value = intDari(h['sales_id']);
-    salesNama.value = teksDari(h['nama']);
-  }
-
   Future<void> pilihTerm() async {
     final h = await pilihDariDaftar<Map<String, dynamic>>(
         judul: 'Payment terms', data: listTerm, label: (e) => teksDari(e['nama']), subLabel: (e) => '${teksDari(e['hari'])} hari');
@@ -209,6 +189,7 @@ class QuotationFormController extends GetxController {
   }) {
     final hasil = <Map<String, dynamic>>[].obs;
     final loading = false.obs;
+    final gagal = ''.obs;
     int nomor = 0;
     Future<void> jalankan(String q) async {
       final n = ++nomor;
@@ -217,7 +198,11 @@ class QuotationFormController extends GetxController {
       if (n != nomor) return;
       loading.value = false;
       if (r.status.isOk && r.body is Map && r.body['data'] is List) {
+        gagal.value = '';
         hasil.value = (r.body['data'] as List).map((e) => Map<String, dynamic>.from(e)).toList();
+      } else {
+        hasil.clear();
+        gagal.value = pesanGagalApi(r, 'Data gagal dimuat');
       }
     }
 
@@ -263,7 +248,12 @@ class QuotationFormController extends GetxController {
                   : const SizedBox(height: 2)),
               Expanded(
                 child: Obx(() => hasil.isEmpty && loading.isFalse
-                    ? const Center(child: Text('Tidak ada data', style: TextStyle(color: kSlate500)))
+                    ? Center(
+                        child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Text(gagal.isEmpty ? 'Tidak ada data' : gagal.value,
+                            textAlign: TextAlign.center, style: const TextStyle(color: kSlate500)),
+                      ))
                     : ListView.separated(
                         itemCount: hasil.length,
                         separatorBuilder: (_, __) => const Divider(height: 1, indent: 20, endIndent: 20),
@@ -343,7 +333,6 @@ class QuotationFormController extends GetxController {
   // ------------------------------------------------------------------ simpan
 
   String? _cek() {
-    if (salesId.value == 0) return 'Sales wajib dipilih.';
     if (customerId.value == 0) return 'Customer wajib dipilih.';
     if (cMulai.text.isEmpty || cAkhir.text.isEmpty) return 'Available date wajib diisi.';
     if (cMulai.text.compareTo(cAkhir.text) > 0) return 'Available date akhir tidak boleh sebelum tanggal awal.';
@@ -373,7 +362,7 @@ class QuotationFormController extends GetxController {
     }
     isSaving.value = true;
     final r = await _provider.simpan({
-      'sales_id': '${salesId.value}',
+      // VERSI 76 (revisi): sales tidak dipilih di aplikasi; server memakai pegawai dari user yang login
       'customer_id': '${customerId.value}',
       'quotation_date': cTanggal.text,
       'valid_date_start': cMulai.text,
@@ -406,7 +395,7 @@ class QuotationFormController extends GetxController {
       dialogError('Tidak ada koneksi', 'Jaringan internet bermasalah, quotation belum tersimpan. Coba lagi.');
     } else {
       dialogWarning('Gagal menyimpan',
-          body is Map ? '${body['message'] ?? body['status'] ?? 'Quotation gagal disimpan'}' : 'Quotation gagal disimpan');
+          pesanGagalApi(r, 'Quotation gagal disimpan'));
     }
     return false;
   }
