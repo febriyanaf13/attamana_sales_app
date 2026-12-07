@@ -153,8 +153,12 @@ class ActivityView extends GetView<ActivityController> {
                               size: 14, color: Colors.grey.shade400),
                           const SizedBox(width: 6),
                           Text(
+                            // VERSI 80: + jam activity
                             DateFormat("EEE, dd MMM yyyy", "id_ID")
-                                .format(item.tanggalVisit),
+                                    .format(item.tanggalVisit) +
+                                (item.jamVisit.isNotEmpty
+                                    ? ' • ${item.jamVisit}'
+                                    : ''),
                             style: TextStyle(
                                 color: Colors.grey.shade500,
                                 fontSize: 11,

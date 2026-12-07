@@ -14,6 +14,9 @@ class Activity {
   int kunjunganId;
   var customerId;
   DateTime tanggalVisit;
+
+  /// VERSI 80: jam activity "HH:mm" (kosong untuk activity lama / tanpa jam)
+  String jamVisit;
   String namaHotel;
   String namaPerusahaan;
   String action;
@@ -59,6 +62,7 @@ class Activity {
     required this.waktuCheckout,
     required this.lokasiCheckout,
     required this.perluAbsen,
+    this.jamVisit = '',
     this.lokasiRadius = '',
     this.radiusMeter = 500,
     this.statusLabel = '',
@@ -92,6 +96,7 @@ class Activity {
         lokasiCheckin: json["lokasi_checkin"],
         lokasiCheckout: json["lokasi_checkout"],
         perluAbsen: json["perlu_absen"],
+        jamVisit: '${json["jam_visit"] ?? ''}',
         lokasiRadius: '${json["lokasi_radius"] ?? ''}',
         radiusMeter: int.tryParse('${json["radius_meter"] ?? 500}') ?? 500,
         statusLabel: '${json["status_label"] ?? ''}',

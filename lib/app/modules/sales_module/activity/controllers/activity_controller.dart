@@ -103,6 +103,8 @@ class ActivityController extends GetxController {
   var tglVisit =
       '${DateTime.now().year.toString().padLeft(2, '0')}-${DateTime.now().month.toString().padLeft(2, '0')}-${DateTime.now().day.toString().padLeft(2, '0')}'
           .obs;
+  // VERSI 80: jam activity "HH:mm" (wajib di form)
+  var jamVisit = ''.obs;
   late var detailActivity;
 
   //data user
@@ -161,6 +163,7 @@ class ActivityController extends GetxController {
     customerId.value = '';
     action.value = '';
     tglVisit.value = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    jamVisit.value = ''; // VERSI 80
     // VERSI 53
     pendampingId.value = '';
     textEditingControllerPendamping.clear();
@@ -241,6 +244,9 @@ class ActivityController extends GetxController {
               (e) => e.customerId.toString() == customerId.value);
           textEditingControllerNama.text = cust?.namaHotel ?? '';
           tglVisit.value = '${data['tgl_awal'] ?? ''}'.split(' ').first;
+          // VERSI 80: "07:15:00" -> "07:15"
+          final jam = '${data['jam_awal'] ?? ''}';
+          jamVisit.value = jam.length >= 5 ? jam.substring(0, 5) : '';
           action.value = '${data['action'] ?? ''}';
           textEditingControllerDeskripsi.text = '${data['notulen'] ?? ''}';
           textEditingControllerAlamat.text = '${data['lokasi'] ?? ''}';
@@ -293,7 +299,8 @@ class ActivityController extends GetxController {
     }
   }
 
-  void postSimpanActivity() {
+  /// VERSI 80: [abaikanBentrok] = sales sudah menjawab "Ya" pada peringatan jadwal berdekatan (< 20 menit)
+  void postSimpanActivity({bool abaikanBentrok = false}) {
     SplashController().reqToken();
     if (formKey.currentState!.validate()) {
       isLoadingSimpanActivity.toggle();
@@ -302,6 +309,9 @@ class ActivityController extends GetxController {
         'customer_id': customerId.value,
         'sales_id': userId,
         'tgl_awal': tglVisit.value,
+        // VERSI 80: jam activity + konfirmasi jadwal berdekatan
+        'jam_awal': jamVisit.value,
+        if (abaikanBentrok) 'abaikan_bentrok': '1',
         'action': action.value,
         'lokasi': textEditingControllerNama.text,
         'notulen': textEditingControllerDeskripsi.text,
@@ -362,7 +372,8 @@ class ActivityController extends GetxController {
             Get.until((route) => route.settings.name == Routes.ACTIVITY);
             getListActivity();
             dialogSuccess('Success', message);
-          } else {
+          } else if (!tanganiBentrok(value.body,
+              () => postSimpanActivity(abaikanBentrok: true))) {
             dialogWarning('Ops...', message);
           }
         } else if (value.status.isServerError) {
@@ -422,7 +433,8 @@ class ActivityController extends GetxController {
     }
   }
 
-  void updateActivity(visitId) {
+  /// VERSI 80: [abaikanBentrok] = sales sudah menjawab "Ya" pada peringatan jadwal berdekatan (< 20 menit)
+  void updateActivity(visitId, {bool abaikanBentrok = false}) {
     if (formKey.currentState!.validate()) {
       isLoadingSimpanActivity.toggle();
       var body = {
@@ -431,6 +443,9 @@ class ActivityController extends GetxController {
         'customer_id': customerId.value,
         'sales_id': userId,
         'tgl_awal': tglVisit.value,
+        // VERSI 80: jam activity + konfirmasi jadwal berdekatan
+        'jam_awal': jamVisit.value,
+        if (abaikanBentrok) 'abaikan_bentrok': '1',
         'action': action.value,
         'lokasi': textEditingControllerNama.text,
         'notulen': textEditingControllerDeskripsi.text,
@@ -462,7 +477,8 @@ class ActivityController extends GetxController {
             Get.back();
             getListActivity();
             dialogSuccess('Success', message);
-          } else {
+          } else if (!tanganiBentrok(value.body,
+              () => updateActivity(visitId, abaikanBentrok: true))) {
             dialogWarning('Ops...', message);
           }
         } else if (value.status.isServerError) {
@@ -474,6 +490,50 @@ class ActivityController extends GetxController {
         }
       });
     }
+  }
+
+  /// VERSI 80: jawaban server saat jadwal bentrok dengan jadwal sales sendiri di tanggal yang sama.
+  ///  - bentrok = SAMA  : jam persis sama -> ditolak, sales diminta mengganti jam
+  ///  - bentrok = DEKAT : selisih < 20 menit -> tanya "tetap proses?"; Ya = kirim ulang dengan abaikan_bentrok=1
+  /// @return true bila jawaban sudah ditangani di sini (dialog bentrok sudah ditampilkan)
+  bool tanganiBentrok(dynamic body, void Function() tetapSimpan) {
+    if (body is! Map) return false;
+    final bentrok = '${body['bentrok'] ?? ''}';
+    final pesan = '${body['message'] ?? ''}';
+    if (bentrok != 'SAMA' && bentrok != 'DEKAT') return false;
+    final dekat = bentrok == 'DEKAT';
+    Get.dialog(
+      AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        icon: Icon(dekat ? Icons.schedule_rounded : Icons.event_busy_rounded,
+            size: 44, color: dekat ? Colors.orange : kErrorColor),
+        title: Text(dekat ? 'Jadwal Berdekatan' : 'Jadwal Sudah Ada',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+        content: Text(pesan,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 14, color: Color(0xFF475569))),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          if (dekat)
+            OutlinedButton(
+              onPressed: () => Get.back(),
+              child: const Text('Ganti Jam'),
+            ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+                backgroundColor: kPrimaryColor, foregroundColor: Colors.white),
+            onPressed: () {
+              Get.back();
+              if (dekat) tetapSimpan();
+            },
+            child: Text(dekat ? 'Ya, Simpan' : 'Ganti Jam'),
+          ),
+        ],
+      ),
+      barrierDismissible: false,
+    );
+    return true;
   }
 
   void postPresensiActivity(activityId, status, lokasi, notulen) {

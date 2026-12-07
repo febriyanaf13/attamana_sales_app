@@ -247,6 +247,13 @@ class AddActivityView extends GetView<ActivityController> {
                         )),
                     const SizedBox(height: 20),
 
+                    // --- JAM VISIT (VERSI 80) ---
+                    Obx(() => _JamVisitField(
+                          jam: controller.jamVisit.value,
+                          onChanged: (v) => controller.jamVisit.value = v,
+                        )),
+                    const SizedBox(height: 20),
+
                     // --- DESKRIPSI ---
                     CustomTextField(
                       title: 'Keterangan / Notulen',
@@ -285,6 +292,116 @@ class AddActivityView extends GetView<ActivityController> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// VERSI 80: input jam activity (wajib, format 24 jam "HH:mm").
+/// Server menolak jam yang persis sama dengan jadwal lain di tanggal yang sama
+/// dan meminta konfirmasi bila selisihnya kurang dari 20 menit.
+class _JamVisitField extends StatelessWidget {
+  final String jam;
+  final ValueChanged<String> onChanged;
+
+  const _JamVisitField({required this.jam, required this.onChanged});
+
+  Future<void> _pilih(BuildContext context) async {
+    final p = jam.split(':');
+    final awal = p.length == 2
+        ? TimeOfDay(
+            hour: int.tryParse(p[0]) ?? 8, minute: int.tryParse(p[1]) ?? 0)
+        : const TimeOfDay(hour: 8, minute: 0);
+    final TimeOfDay? dipilih = await showTimePicker(
+      context: context,
+      initialTime: awal,
+      helpText: 'Pilih jam visit',
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: ColorScheme.light(
+              primary: kPrimaryColor,
+              onPrimary: Colors.white,
+              onSurface: const Color(0xFF1E293B),
+            ),
+          ),
+          child: child!,
+        ),
+      ),
+    );
+    if (dipilih != null) {
+      onChanged('${dipilih.hour.toString().padLeft(2, '0')}:'
+          '${dipilih.minute.toString().padLeft(2, '0')}');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        RichText(
+          text: const TextSpan(
+            text: 'Jam Visit',
+            style: TextStyle(
+              color: Color(0xFF475569),
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
+            children: <TextSpan>[
+              TextSpan(
+                text: ' *',
+                style: TextStyle(color: kErrorColor, fontSize: 14),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextFormField(
+          // key berubah saat jam berubah supaya teks ikut diperbarui
+          key: ValueKey('jam_visit_$jam'),
+          readOnly: true,
+          initialValue: jam,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF1E293B),
+          ),
+          validator: (_) => jam.isEmpty ? 'Pilih jam!' : null,
+          onTap: () => _pilih(context),
+          decoration: InputDecoration(
+            hintText: 'Pilih Jam',
+            hintStyle: TextStyle(
+              color: Colors.grey.shade400,
+              fontWeight: FontWeight.w400,
+              fontSize: 14,
+            ),
+            prefixIcon: const Icon(Icons.access_time_rounded,
+                size: 18, color: kPrimaryColor),
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide:
+                  const BorderSide(color: Color(0xFFE2E8F0), width: 1.5),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: kPrimaryColor, width: 1.5),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: kErrorColor, width: 1.5),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: kErrorColor, width: 1.5),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
