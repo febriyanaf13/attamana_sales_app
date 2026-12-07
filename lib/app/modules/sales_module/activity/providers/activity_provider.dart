@@ -7,6 +7,11 @@ import '../../../../utils/string.dart';
 import '../../../../data/api/api_client.dart';
 
 class ActivityProvider extends ApiClient {
+  /// VERSI 80.2: batas waktu 30 detik (bawaan ApiClient 5 detik). Simpan activity bisa lebih lama dari 5 detik
+  /// (geocode alamat customer, cek bentrok jadwal), sehingga dulu sering terputus dan muncul "Koneksi Gagal".
+  /// Sama dengan provider lain (Sales Order, Notifikasi, Approval Kunjungan 30 detik; Quotation, Sample 60 detik).
+  ActivityProvider() : super(timeout: const Duration(seconds: 30));
+
   var headers = {
     "Authorization": "Bearer ${storage.read(kToken)}",
     "Accept": "application/json"

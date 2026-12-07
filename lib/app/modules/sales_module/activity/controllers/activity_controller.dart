@@ -5,7 +5,6 @@ import 'package:attamana_salles_app/app/components/custom_dialog.dart';
 import 'package:attamana_salles_app/app/modules/customer/models/customer.dart';
 import 'package:attamana_salles_app/app/modules/maps/controllers/maps_controller.dart';
 import 'package:attamana_salles_app/app/modules/sales_module/activity/models/jenis_kunjungan.dart';
-import 'package:attamana_salles_app/app/modules/splash/controllers/splash_controller.dart';
 
 import 'package:attamana_salles_app/app/routes/app_pages.dart';
 import 'package:attamana_salles_app/app/utils/string.dart';
@@ -301,9 +300,13 @@ class ActivityController extends GetxController {
 
   /// VERSI 80: [abaikanBentrok] = sales sudah menjawab "Ya" pada peringatan jadwal berdekatan (< 20 menit)
   void postSimpanActivity({bool abaikanBentrok = false}) {
-    SplashController().reqToken();
+    // VERSI 80.2: `SplashController().reqToken()` dihapus dari sini. Dulu dijalankan paralel tanpa await ke server
+    // utama (Api.token selalu ke attamana, bukan server aktif mis. demoerp), tidak memengaruhi request simpan ini
+    // (token sudah dibaca sebelum respons datang), tetapi bisa memunculkan dialog error sendiri ("koneksi internet lambat")
+    // dan menimpa token / base URL di tengah proses. Token kedaluwarsa sudah ditangani ApiClient (SesiBerakhir).
+    if (isLoadingSimpanActivity.value) return; // VERSI 80.2: cegah tombol Simpan ditekan dua kali
     if (formKey.currentState!.validate()) {
-      isLoadingSimpanActivity.toggle();
+      isLoadingSimpanActivity.value = true;
       var body = {
         'ketcustomer': ketcustomer.value,
         'customer_id': customerId.value,
@@ -357,86 +360,25 @@ class ActivityController extends GetxController {
       // });
 
       ActivityProvider().postSimpanActivity(body).then((value) {
-        isLoadingSimpanActivity.toggle();
-
-        if (kDebugMode) {
-          print(value.body);
-          print(value.status.code); // debug status
-        }
-
-        if (value.status.isOk) {
-          final success = value.body['success'] ?? false;
-          final message = value.body['message'] ?? '';
-
-          if (success) {
-            Get.until((route) => route.settings.name == Routes.ACTIVITY);
-            getListActivity();
-            dialogSuccess('Success', message);
-          } else if (!tanganiBentrok(value.body,
-              () => postSimpanActivity(abaikanBentrok: true))) {
-            dialogWarning('Ops...', message);
-          }
-        } else if (value.status.isServerError) {
-          dialogError(
-            'Terjadi Kesalahan',
-            'Terjadi masalah pada server / koneksi internet lambat',
-          );
-        } else if (value.status.connectionError) {
-          // dialogError('Koneksi Gagal',
-          //     'Tidak dapat terhubung ke server. Silakan periksa koneksi internet Anda dan coba lagi!');
-
-          awd.AwesomeDialog(
-                  context: Get.context!,
-                  dialogType: awd.DialogType.error,
-                  animType: awd.AnimType.topSlide,
-                  title: 'Koneksi Gagal',
-                  desc:
-                      'Tidak dapat terhubung ke server. Silakan periksa koneksi internet Anda dan coba lagi!',
-                  btnOkText: 'Refresh Page',
-                  btnOkOnPress: () async {
-                    // VERSI 70: halaman Splash sudah ditutup di sini, jadi Get.find<SplashController>()
-                    // gagal ("SplashController not found"). Pakai instance baru; reqToken() kini
-                    // mengisi versi aplikasi sendiri (lihat splash_controller.dart).
-                    final SplashController splashC = Get.isRegistered<SplashController>()
-                        ? Get.find<SplashController>()
-                        : SplashController();
-                    await splashC.reqToken();
-                    await Get.offNamed(Routes.ACTIVITY);
-                  },
-                  btnCancelText: 'Re-login',
-                  btnCancelOnPress: () async {
-                    await storage.remove('session');
-                    // storage.remove('userData');
-
-                    Get.offAllNamed(
-                      Routes.LOGIN,
-                    );
-                  },
-                  btnOkIcon: Icons.refresh,
-                  btnOkColor: Colors.blue,
-                  btnCancelIcon: Icons.login,
-                  btnCancelColor: Colors.green)
-              .show();
-        } else {
-          dialogError(
-            'Gagal',
-            'Kode error: ${value.status.code}',
-          );
-        }
+        isLoadingSimpanActivity.value = false;
+        // VERSI 80.2: jawaban server dibaca lewat tanganiJawabanSimpan (aman untuk body bukan JSON / HTTP 4xx / 5xx)
+        tanganiJawabanSimpan(value, onSukses: (message) {
+          Get.until((route) => route.settings.name == Routes.ACTIVITY);
+          getListActivity();
+          dialogSuccess('Success', message);
+        }, kirimUlang: () => postSimpanActivity(abaikanBentrok: true));
       }).catchError((e) {
-        isLoadingSimpanActivity.toggle();
-        dialogError(
-          'Error',
-          e.toString(),
-        );
+        isLoadingSimpanActivity.value = false;
+        dialogError('Error', e.toString());
       });
     }
   }
 
   /// VERSI 80: [abaikanBentrok] = sales sudah menjawab "Ya" pada peringatan jadwal berdekatan (< 20 menit)
   void updateActivity(visitId, {bool abaikanBentrok = false}) {
+    if (isLoadingSimpanActivity.value) return; // VERSI 80.2: cegah tombol Simpan ditekan dua kali
     if (formKey.currentState!.validate()) {
-      isLoadingSimpanActivity.toggle();
+      isLoadingSimpanActivity.value = true;
       var body = {
         'kunjungan_id': visitId,
         'ketcustomer': ketcustomer.value,
@@ -463,33 +405,97 @@ class ActivityController extends GetxController {
       }
 
       ActivityProvider().updateActivity(body).then((value) {
-        isLoadingSimpanActivity.toggle();
-
-        if (kDebugMode) {
-          print(value.body);
-        }
-
-        if (value.status.isOk) {
-          var success = value.body['success'];
-          var message = value.body['message'];
-          print(success);
-          if (success) {
-            Get.back();
-            getListActivity();
-            dialogSuccess('Success', message);
-          } else if (!tanganiBentrok(value.body,
-              () => updateActivity(visitId, abaikanBentrok: true))) {
-            dialogWarning('Ops...', message);
-          }
-        } else if (value.status.isServerError) {
-          dialogError('Terjadi Kesalahan',
-              'Terjadi masalah pada server / koneksi internet lambat');
-        } else if (value.status.connectionError) {
-          dialogError('Tidak ada koneksi',
-              'Jaringan internet bermasalah, silahkan cek koneksi internet!');
-        }
+        isLoadingSimpanActivity.value = false;
+        // VERSI 80.2: jawaban server dibaca lewat tanganiJawabanSimpan (aman untuk body bukan JSON / HTTP 4xx / 5xx)
+        tanganiJawabanSimpan(value, onSukses: (message) {
+          Get.back();
+          getListActivity();
+          dialogSuccess('Success', message);
+        }, kirimUlang: () => updateActivity(visitId, abaikanBentrok: true));
+      }).catchError((e) {
+        // VERSI 80.2: dulu tanpa catchError -> loading macet bila terjadi error
+        isLoadingSimpanActivity.value = false;
+        dialogError('Error', e.toString());
       });
     }
+  }
+
+  /// VERSI 80.2: baca jawaban simpan / ubah activity.
+  ///  - HTTP 200 + success true  -> [onSukses]
+  ///  - HTTP 200 + success false -> dialog bentrok jadwal (v80) atau pesan server
+  ///  - tidak tersambung / timeout -> dialog "Koneksi Gagal" (Coba Lagi / Login Ulang)
+  ///  - HTTP 4xx / 5xx            -> pesan asli dari server (value.body['message']) + kode HTTP, supaya penyebabnya terlihat
+  ///  - body bukan JSON            -> kode HTTP + potongan isi jawaban
+  void tanganiJawabanSimpan(Response value,
+      {required void Function(String message) onSukses,
+      required void Function() kirimUlang}) {
+    final body = value.body;
+    final kode = value.statusCode;
+    if (kDebugMode) {
+      print('[ACTIVITY] ${value.request?.url} -> HTTP $kode');
+      print('[ACTIVITY] body: ${value.bodyString}');
+    }
+
+    if (value.status.connectionError || kode == null) {
+      Get.dialog(
+        AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          icon: const Icon(Icons.wifi_off_rounded, size: 44, color: kErrorColor),
+          title: const Text('Koneksi Gagal',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+          content: const Text(
+              'Server tidak menjawab dalam 30 detik atau internet terputus. '
+              'Data belum tentu tersimpan, cek daftar activity sebelum mencoba lagi.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14, color: Color(0xFF475569))),
+          actionsAlignment: MainAxisAlignment.center,
+          actions: [
+            OutlinedButton(
+              onPressed: () async {
+                Get.back();
+                await storage.remove('session');
+                Get.offAllNamed(Routes.LOGIN);
+              },
+              child: const Text('Login Ulang'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: kPrimaryColor, foregroundColor: Colors.white),
+              onPressed: () {
+                Get.back();
+                kirimUlang();
+              },
+              child: const Text('Coba Lagi'),
+            ),
+          ],
+        ),
+        barrierDismissible: false,
+      );
+      return;
+    }
+
+    final pesanServer = body is Map ? '${body['message'] ?? ''}'.trim() : '';
+
+    if (value.status.isOk && body is Map) {
+      if (body['success'] == true) {
+        onSukses(pesanServer);
+      } else if (!tanganiBentrok(body, kirimUlang)) {
+        dialogWarning('Ops...', pesanServer.isNotEmpty ? pesanServer : 'Data gagal disimpan.');
+      }
+      return;
+    }
+
+    // HTTP selain 200, atau 200 tetapi bukan JSON
+    var rinci = pesanServer;
+    if (rinci.isEmpty) {
+      final teks = (value.bodyString ?? '').replaceAll(RegExp(r'<[^>]*>'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+      rinci = teks.length > 200 ? '${teks.substring(0, 200)}…' : teks;
+    }
+    dialogError(
+      value.status.isServerError ? 'Terjadi Kesalahan di Server' : 'Gagal',
+      'Kode HTTP $kode${rinci.isNotEmpty ? ': $rinci' : ''}',
+    );
   }
 
   /// VERSI 80: jawaban server saat jadwal bentrok dengan jadwal sales sendiri di tanggal yang sama.
