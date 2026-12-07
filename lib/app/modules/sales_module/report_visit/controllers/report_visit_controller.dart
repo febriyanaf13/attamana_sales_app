@@ -54,12 +54,80 @@ class ReportVisitController extends GetxController {
 
   var isLoadingeportVisit = false.obs;
 
+  // VERSI 77: role DIREKTUR boleh melihat semua sales (sama dengan web, hanya role SALES yang dibatasi)
+  bool get isDirektur => roles == 'DIREKTUR';
+  bool get bisaPilihSales => roles == 'SALES MANAGER' || isDirektur;
+  var isLoadingFilter = false.obs;
+  var sudahCari = false.obs;
+
   @override
   void onInit() async {
     // postRequstListReportVisit('');
+    if (isDirektur) {
+      // VERSI 77: default filter seperti web: semua sales & semua customer
+      customerId.value = '0';
+      textEditingControllerCustomer.text = 'ALL';
+      getFilterDirektur();
+      super.onInit();
+      return;
+    }
     await getCustomerExisting();
     getListSales();
     super.onInit();
+  }
+
+  // VERSI 77: daftar sales & customer untuk role DIREKTUR, diambil dari API visit_report/filter
+  // (query sama dengan dropdown di halaman web Activity Report)
+  Future<void> getFilterDirektur() async {
+    isLoadingFilter.value = true;
+    try {
+      final value = await ReportVisitProvider().getFilterReportVisit();
+      if (value.status.isOk && value.body is Map && value.body['data'] != null) {
+        final data = value.body['data'];
+        final sales = <Sales>[Sales(pegawaiId: 0, nama: 'ALL')];
+        for (final x in (data['sales'] as List? ?? [])) {
+          sales.add(Sales(
+            pegawaiId: int.tryParse('${x['pegawai_id']}') ?? 0,
+            nama: '${x['nama'] ?? ''}',
+          ));
+        }
+        listSales.value = sales;
+
+        final customers = <ExistingCustomer>[
+          ExistingCustomer(
+              customerId: 0,
+              namaHotel: 'ALL',
+              kode: '',
+              namaPerusahaan: '',
+              alamatHotel: '',
+              alamatPerusahaan: '',
+              email: '',
+              phone: ''),
+        ];
+        for (final x in (data['customers'] as List? ?? [])) {
+          customers.add(ExistingCustomer(
+              customerId: int.tryParse('${x['customer_id']}') ?? 0,
+              namaHotel: '${x['label'] ?? x['nama'] ?? ''}',
+              kode: '${x['kode'] ?? ''}',
+              namaPerusahaan: '${x['nama'] ?? ''}',
+              alamatHotel: '',
+              alamatPerusahaan: '',
+              email: '',
+              phone: ''));
+        }
+        listExistingCustomer.value = customers;
+      } else {
+        // server belum versi 77: pakai daftar lama supaya menu tetap bisa dipakai
+        await getCustomerExisting();
+        getListSales();
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        print('Error getFilterDirektur: $e');
+      }
+    } finally {
+      isLoadingFilter.value = false;
+    }
   }
 
   @override
@@ -101,6 +169,17 @@ class ReportVisitController extends GetxController {
 
   void postRequstListReportVisit() {
     var id = roles == 'SALES MANAGER' ? managerSalesId.value : salesId;
+    if (isDirektur) {
+      // VERSI 77: direktur memilih sales; ALL dikirim sebagai 0 (= semua sales di API)
+      id = managerSalesId.value == 'ALL' ? '0' : managerSalesId.value;
+      if (DateTime.parse(tglSelesai.value)
+          .isBefore(DateTime.parse(tglMulai.value))) {
+        Get.snackbar('Filter', 'Tanggal selesai tidak boleh sebelum tanggal mulai',
+            backgroundColor: Colors.orange.shade100);
+        return;
+      }
+      sudahCari.value = true;
+    }
     var body = {
       'sales_id': id,
       'customer_id': customerId.value == '0' ? 'ALL' : customerId.value,

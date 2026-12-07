@@ -9,6 +9,11 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import '../../../services/internet_connection_checker.dart';
 import '../controllers/staff_home_controller.dart';
+// VERSI 76: badge jumlah quotation menunggu approval
+// VERSI 78: menu Approval Kunjungan (jadwal kunjungan per sales) + badge
+import 'package:attamana_salles_app/app/modules/approval_kunjungan/views/approval_kunjungan_menu.dart';
+import 'package:attamana_salles_app/app/modules/approval_kunjungan/views/approval_kunjungan_view.dart';
+import '../../quotation/views/quotation_menu_badge.dart';
 import 'package:attamana_salles_app/app/services/notifikasi_service.dart';
 
 class StaffHomeView extends GetView<StaffHomeController> {
@@ -540,6 +545,29 @@ class StaffHomeView extends GetView<StaffHomeController> {
                         ? salesMenu()
                         : staffMenu(),
 
+                    // VERSI 77: menu khusus role DIREKTUR (Report Visit semua sales)
+                    if (controller.roles == 'DIREKTUR') ...[
+                      const SizedBox(height: 20),
+                      _sectionTitle(
+                        title: 'Menu Direktur',
+                        subtitle: 'Pantau kunjungan tim sales',
+                      ),
+                      const SizedBox(height: 10),
+                      direkturMenu(),
+                    ],
+
+                    // VERSI 76: menu approval untuk SALES MANAGER & SALES SUPPORT (Approval Quotation + badge jumlah menunggu)
+                    if (controller.roles == 'SALES MANAGER' ||
+                        controller.roles == 'SALES SUPPORT') ...[
+                      const SizedBox(height: 20),
+                      _sectionTitle(
+                        title: 'Menu Approval',
+                        subtitle: 'Persetujuan dari tim sales',
+                      ),
+                      const SizedBox(height: 10),
+                      approvalMenu(),
+                    ],
+
                     const SizedBox(height: 24),
 
                     // ===== SECTION: ANNOUNCEMENT =====
@@ -874,6 +902,73 @@ class StaffHomeView extends GetView<StaffHomeController> {
   }
 
   // ============================================================
+  // VERSI 77: MENU DIREKTUR
+  // ============================================================
+  GridView direkturMenu() {
+    return GridView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 4,
+        mainAxisSpacing: 6,
+        crossAxisSpacing: 6,
+        childAspectRatio: 4 / 4,
+        mainAxisExtent: Get.width / 5.4 + 16,
+      ),
+      children: [
+        CustomMenuHome(
+          title: 'Report Visit',
+          icon: 'report_visit'.png,
+          onTap: () => Get.toNamed(Routes.REPORT_VISIT),
+        ),
+      ],
+    );
+  }
+
+  // ============================================================
+  // VERSI 76: MENU APPROVAL (SALES MANAGER & SALES SUPPORT)
+  // ============================================================
+  GridView approvalMenu() {
+    return GridView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 4,
+        mainAxisSpacing: 6,
+        crossAxisSpacing: 6,
+        childAspectRatio: 4 / 4,
+        mainAxisExtent: Get.width / 5.4 + 16,
+      ),
+      children: [
+        QuotationMenuBadge(
+          child: CustomMenuHome(
+            title: 'Approval Quotation',
+            icon: 'approval_quotation'.png,
+            onTap: () => Get.toNamed(Routes.QUOTATION_APPROVAL),
+          ),
+        ),
+        // VERSI 78: approval jadwal kunjungan per sales (sama dengan Activity Approval di web)
+        ApprovalKunjunganMenuBadge(
+          child: CustomMenuHome(
+            title: 'Approval Kunjungan',
+            icon: 'find_job'.png,
+            onTap: () => Get.to(() => const ApprovalKunjunganView()),
+          ),
+        ),
+        // Sales Support tidak mendapat Sales Menu, jadi daftar quotation ditaruh di sini
+        if (controller.roles == 'SALES SUPPORT')
+          CustomMenuHome(
+            title: 'Quotation',
+            icon: 'quotation'.png,
+            onTap: () => Get.toNamed(Routes.QUOTATION),
+          ),
+      ],
+    );
+  }
+
+  // ============================================================
   // SALES MENU (BARU)
   // ============================================================
   GridView salesMenu() {
@@ -918,6 +1013,12 @@ class StaffHomeView extends GetView<StaffHomeController> {
           title: 'Sample & Pricing',
           icon: 'sample'.png,
           onTap: () => Get.toNamed(Routes.SAMPLE_AND_PRICING),
+        ),
+        // VERSI 76: quotation dari aplikasi (sama dengan Create Quotation di web)
+        CustomMenuHome(
+          title: 'Quotation',
+          icon: 'quotation'.png,
+          onTap: () => Get.toNamed(Routes.QUOTATION),
         ),
         controller.roles == 'SALES MANAGER' || controller.roles == 'DIREKTUR'
             ? CustomMenuHome(

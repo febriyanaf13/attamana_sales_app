@@ -57,6 +57,9 @@ import '../modules/sales_module/report_visit/bindings/report_visit_binding.dart'
 import '../modules/sales_module/report_visit/views/report_visit_view.dart';
 import '../modules/sales_module/sales_order/bindings/sales_order_binding.dart';
 import '../modules/sales_module/sales_order/views/sales_order_view.dart';
+import '../modules/quotation/bindings/quotation_binding.dart';
+import '../modules/quotation/views/quotation_approval_view.dart';
+import '../modules/quotation/views/quotation_view.dart';
 import '../modules/sample_and_pricing/bindings/sample_and_pricing_binding.dart';
 import '../modules/sample_and_pricing/views/sample_and_pricing_view.dart';
 import '../modules/slip_gaji/bindings/slip_gaji_binding.dart';
@@ -303,6 +306,17 @@ class AppPages {
       name: _Paths.NOTIFICATION,
       page: () => const NotificationView(),
       binding: NotificationBinding(),
+    ),
+    // VERSI 76: quotation & approval quotation
+    GetPage(
+      name: _Paths.QUOTATION,
+      page: () => const QuotationView(),
+      binding: QuotationBinding(),
+    ),
+    GetPage(
+      name: _Paths.QUOTATION_APPROVAL,
+      page: () => const QuotationApprovalView(),
+      binding: QuotationApprovalBinding(),
     ),
   ];
 }

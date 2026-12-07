@@ -24,6 +24,8 @@ class NotificationView extends GetView<NotificationController> {
         return Icons.event_note_rounded;
       case 'SAMPLE':
         return Icons.science_rounded;
+      case 'QUOTATION': // VERSI 76
+        return Icons.request_quote_rounded;
       default:
         return Icons.notifications_rounded;
     }

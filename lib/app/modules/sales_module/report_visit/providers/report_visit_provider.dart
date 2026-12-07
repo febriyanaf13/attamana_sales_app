@@ -20,6 +20,15 @@ class ReportVisitProvider extends ApiClient {
     return post(api, body, headers: headers);
   }
 
+  // VERSI 77: daftar sales & customer untuk filter Report Visit role DIREKTUR (sama dengan web)
+  Future<Response> getFilterReportVisit() {
+    var api = Api.reportVisitFilter;
+    if (kDebugMode) {
+      print(api);
+    }
+    return get(api, headers: headers);
+  }
+
   Future<Response> getAllSales() {
     var api = Api.sales;
     if (kDebugMode) {

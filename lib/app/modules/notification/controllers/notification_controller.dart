@@ -41,6 +41,7 @@ class NotificationController extends GetxController {
     'PENDAMPINGAN': 'Pendampingan',
     'ACTIVITY': 'Activity',
     'SAMPLE': 'Sample',
+    'QUOTATION': 'Quotation', // VERSI 76
   };
 
   var list = <NotifikasiItem>[].obs;

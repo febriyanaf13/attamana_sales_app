@@ -8,8 +8,14 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+// VERSI 78: approval jadwal kunjungan
+import '../modules/approval_kunjungan/views/approval_kunjungan_menu.dart';
+import '../modules/approval_kunjungan/views/approval_kunjungan_view.dart';
 import '../modules/notification/providers/notifikasi_provider.dart';
 import '../modules/pendampingan/views/pendampingan_view.dart';
+// VERSI 76: quotation
+import '../modules/quotation/controllers/quotation_approval_controller.dart';
+import '../modules/quotation/views/quotation_detail_view.dart';
 import '../modules/sales_module/sales_order/views/so_tracking_detail_view.dart';
 import '../modules/sample_and_pricing/views/sample_detail_view.dart';
 import '../routes/app_pages.dart';
@@ -106,6 +112,12 @@ class NotifikasiService extends GetxService {
           );
         }
         muatJumlah();
+        // VERSI 76: quotation baru -> perbarui badge Approval Quotation
+        if ('${m.data['ref_tabel'] ?? ''}' == 'quotations') QuotationBadge.muat();
+        // VERSI 78: jadwal / lokasi activity perlu approval -> perbarui badge Approval Kunjungan
+        if (_perluApprovalKunjungan('${m.data['ref_tabel'] ?? ''}', '${m.data['tipe'] ?? ''}')) {
+          ApprovalKunjunganBadge.muat();
+        }
       });
 
       // diketuk saat aplikasi di latar belakang
@@ -198,10 +210,16 @@ class NotifikasiService extends GetxService {
       halaman = 'SO_TRACKING';
     } else if (refTabel == 'kunjungans' && tipe == 'PENDAMPINGAN') {
       halaman = 'PENDAMPINGAN';
+    } else if (_perluApprovalKunjungan(refTabel, tipe)) {
+      // VERSI 78: jadwal (tanggal diubah) / lokasi yang perlu keputusan Sales Manager -> halaman Approval Kunjungan
+      halaman = 'APPROVAL_KUNJUNGAN';
     } else if (refTabel == 'kunjungans') {
       halaman = 'ACTIVITY';
     } else if (refTabel == 'samples' && refId > 0) {
       halaman = 'SAMPLE';
+    } else if (refTabel == 'quotations' && refId > 0) {
+      // VERSI 76: quotation baru -> halaman approval; lainnya -> detail
+      halaman = tipe == 'QUOTATION_APPROVAL' ? 'QUOTATION_APPROVAL' : 'QUOTATION';
     }
     if (halaman.isEmpty) {
       Get.toNamed(Routes.NOTIFICATION);
@@ -209,6 +227,10 @@ class NotifikasiService extends GetxService {
       bukaHalaman(halaman, refId);
     }
   }
+
+  /// VERSI 78: notifikasi activity yang dibuka di halaman Approval Kunjungan (sama dengan API NotifikasiMobileController::tujuan)
+  bool _perluApprovalKunjungan(String refTabel, String tipe) =>
+      refTabel == 'kunjungans' && (tipe == 'ACTIVITY_APPROVAL' || tipe == 'LOKASI_ACTIVITY');
 
   /// tujuan dari API daftar notifikasi (field `buka`)
   void bukaHalaman(String halaman, int id) {
@@ -219,11 +241,21 @@ class NotifikasiService extends GetxService {
       case 'PENDAMPINGAN':
         Get.to(() => const PendampinganView());
         break;
+      case 'APPROVAL_KUNJUNGAN': // VERSI 78
+        Get.to(() => const ApprovalKunjunganView());
+        break;
       case 'ACTIVITY':
         Get.toNamed(Routes.ACTIVITY);
         break;
       case 'SAMPLE':
         Get.to(() => SampleDetailView(sampleId: id));
+        break;
+      // VERSI 76
+      case 'QUOTATION_APPROVAL':
+        Get.toNamed(Routes.QUOTATION_APPROVAL);
+        break;
+      case 'QUOTATION':
+        Get.to(() => QuotationDetailView(quotationId: id));
         break;
       default:
         break;

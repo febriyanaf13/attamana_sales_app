@@ -28,6 +28,12 @@ class ReportVisit {
   DateTime? waktuCheckout;
   String? lokasiCheckout;
   String alamat;
+  // VERSI 77: field tambahan dari API visit_report (kosong bila server belum versi 77)
+  String namaPendamping;
+  String namaSalesLengkap;
+  String jenisKunjungan;
+  String durasi;
+  int? durasiMenit;
 
   ReportVisit({
     required this.leadId,
@@ -47,7 +53,16 @@ class ReportVisit {
     required this.waktuCheckout,
     required this.lokasiCheckout,
     required this.alamat,
+    this.namaPendamping = '',
+    this.namaSalesLengkap = '',
+    this.jenisKunjungan = '',
+    this.durasi = '',
+    this.durasiMenit,
   });
+
+  // VERSI 77: "Sales / Pendamping" seperti di laporan web; jatuh ke nama_sales bila server lama
+  String get salesTampil =>
+      namaSalesLengkap.isNotEmpty ? namaSalesLengkap : namaSales;
 
   factory ReportVisit.fromJson(Map<String, dynamic> json) => ReportVisit(
         leadId: json["lead_id"] ?? '0',
@@ -73,6 +88,13 @@ class ReportVisit {
             : DateTime.parse(json["waktu_checkout"]),
         lokasiCheckout: json["lokasi_checkout"],
         alamat: json["alamat"].toString(),
+        namaPendamping: (json["nama_pendamping"] ?? '').toString(),
+        namaSalesLengkap: (json["nama_sales_lengkap"] ?? '').toString(),
+        jenisKunjungan: (json["jenis_kunjungan"] ?? '').toString(),
+        durasi: (json["durasi"] ?? '').toString(),
+        durasiMenit: json["durasi_menit"] is int
+            ? json["durasi_menit"]
+            : int.tryParse('${json["durasi_menit"] ?? ''}'),
       );
 
   Map<String, dynamic> toJson() => {
@@ -94,5 +116,10 @@ class ReportVisit {
         "waktu_checkout": waktuCheckout?.toIso8601String(),
         "lokasi_checkout": lokasiCheckout,
         "alamat": alamat,
+        "nama_pendamping": namaPendamping,
+        "nama_sales_lengkap": namaSalesLengkap,
+        "jenis_kunjungan": jenisKunjungan,
+        "durasi": durasi,
+        "durasi_menit": durasiMenit,
       };
 }

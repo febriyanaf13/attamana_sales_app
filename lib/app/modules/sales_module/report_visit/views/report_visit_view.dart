@@ -141,7 +141,8 @@ class ReportVisitView extends GetView<ReportVisitController> {
                     const SizedBox(height: 10),
 
                     // Dropdown sales/customer
-                    controller.roles == 'SALES MANAGER'
+                    // VERSI 77: DIREKTUR juga memilih sales (sama dengan web)
+                    controller.bisaPilihSales
                         ? Obx(
                             () => Column(
                               children: [
@@ -287,7 +288,15 @@ class ReportVisitView extends GetView<ReportVisitController> {
                               padding: EdgeInsets.symmetric(vertical: 60),
                               child: CustomLottieNotFound(),
                             )
-                          : _buildDataTable(context),
+                          : controller.isDirektur
+                              // VERSI 77: ringkasan untuk direktur di atas tabel
+                              ? Column(
+                                  children: [
+                                    _buildRingkasanDirektur(),
+                                    _buildDataTable(context),
+                                  ],
+                                )
+                              : _buildDataTable(context),
                 ),
               ),
             ),
@@ -376,8 +385,9 @@ class ReportVisitView extends GetView<ReportVisitController> {
                     _buildColumn('NO'),
                     _buildColumn('COMPANY NAME'),
                     _buildColumn('NAMA HOTEL'),
-                    if (controller.roles == 'SALES MANAGER')
-                      _buildColumn('NAMA SALES'),
+                    if (controller.bisaPilihSales) _buildColumn('NAMA SALES'),
+                    // VERSI 77: kolom tambahan seperti laporan web untuk direktur
+                    if (controller.isDirektur) _buildColumn('JENIS'),
                     _buildColumn('TGL'),
                     _buildColumn('KETERANGAN'),
                     _buildColumn('NOTULEN'),
@@ -386,6 +396,11 @@ class ReportVisitView extends GetView<ReportVisitController> {
                     _buildColumn('FOTO', center: true),
                     _buildColumn('CHECK-IN'),
                     _buildColumn('CHECK-OUT'),
+                    if (controller.isDirektur) ...[
+                      _buildColumn('DURASI'),
+                      _buildColumn('LOKASI CHECK-IN'),
+                      _buildColumn('LOKASI CHECK-OUT'),
+                    ],
                   ],
                   rows: controller.listReportVisit.map((element) {
                     var no = controller.listReportVisit.indexOf(element) + 1;
@@ -408,8 +423,19 @@ class ReportVisitView extends GetView<ReportVisitController> {
                           maxWidth: 160,
                           bold: true,
                         )),
-                        if (controller.roles == 'SALES MANAGER')
-                          DataCell(_buildTextCell(element.namaSales ?? '-',
+                        if (controller.bisaPilihSales)
+                          DataCell(_buildTextCell(
+                              controller.isDirektur
+                                  ? (element.salesTampil.isEmpty
+                                      ? '-'
+                                      : element.salesTampil)
+                                  : element.namaSales ?? '-',
+                              maxWidth: 160)),
+                        if (controller.isDirektur)
+                          DataCell(_buildTextCell(
+                              element.jenisKunjungan.isEmpty
+                                  ? '-'
+                                  : element.jenisKunjungan,
                               maxWidth: 120)),
                         DataCell(_buildTextCell(
                           setTanggal(element.tanggalVisit!) ?? '-',
@@ -475,11 +501,30 @@ class ReportVisitView extends GetView<ReportVisitController> {
                                 ),
                         ),
                         DataCell(_buildTextCell(
-                            '${element.waktuCheckin ?? '-'}',
+                            controller.isDirektur
+                                ? _formatWaktu(element.waktuCheckin)
+                                : '${element.waktuCheckin ?? '-'}',
                             maxWidth: 100)),
                         DataCell(_buildTextCell(
-                            '${element.waktuCheckout ?? '-'}',
+                            controller.isDirektur
+                                ? _formatWaktu(element.waktuCheckout)
+                                : '${element.waktuCheckout ?? '-'}',
                             maxWidth: 100)),
+                        if (controller.isDirektur) ...[
+                          DataCell(_buildTextCell(
+                              element.durasi.isEmpty ? '-' : element.durasi,
+                              maxWidth: 90)),
+                          DataCell(_buildTextCell(
+                              (element.lokasiCheckin ?? '').isEmpty
+                                  ? '-'
+                                  : element.lokasiCheckin!,
+                              maxWidth: 160)),
+                          DataCell(_buildTextCell(
+                              (element.lokasiCheckout ?? '').isEmpty
+                                  ? '-'
+                                  : element.lokasiCheckout!,
+                              maxWidth: 160)),
+                        ],
                       ],
                     );
                   }).toList(),
@@ -487,6 +532,83 @@ class ReportVisitView extends GetView<ReportVisitController> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  // VERSI 77: format waktu check-in / check-out untuk direktur
+  String _formatWaktu(DateTime? waktu) {
+    if (waktu == null) return '-';
+    return DateFormat('dd MMM yyyy HH:mm', 'id_ID').format(waktu);
+  }
+
+  // VERSI 77: ringkasan hasil filter untuk direktur (total, sudah check-out, jumlah sales)
+  Widget _buildRingkasanDirektur() {
+    final data = controller.listReportVisit;
+    final total = data.length;
+    final checkOut =
+        data.where((e) => (e.status ?? '').toUpperCase() == 'CHECK OUT').length;
+    final checkIn =
+        data.where((e) => (e.status ?? '').toUpperCase() == 'CHECK IN').length;
+    final jumlahSales = data
+        .map((e) => e.namaSales.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet()
+        .length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(
+        children: [
+          _ringkasanItem('Total Visit', '$total', Icons.event_note_rounded,
+              kPrimaryColor),
+          const SizedBox(width: 8),
+          _ringkasanItem('Check-out', '$checkOut', Icons.task_alt_rounded,
+              const Color(0xFF059669)),
+          const SizedBox(width: 8),
+          _ringkasanItem('Check-in', '$checkIn', Icons.login_rounded,
+              const Color(0xFFB45309)),
+          const SizedBox(width: 8),
+          _ringkasanItem('Sales', '$jumlahSales', Icons.groups_rounded,
+              const Color(0xFF2563EB)),
+        ],
+      ),
+    );
+  }
+
+  Widget _ringkasanItem(String label, String nilai, IconData icon, Color warna) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: warna.withOpacity(0.18), width: 1.2),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 18, color: warna),
+            const SizedBox(height: 4),
+            Text(
+              nilai,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: warna,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF64748B),
+              ),
+            ),
+          ],
         ),
       ),
     );

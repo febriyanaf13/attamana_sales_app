@@ -86,6 +86,8 @@ abstract class Api {
 
   //report visit
   static String get reportVisit => '$baseUrl/visit_report';
+  // VERSI 77: pilihan filter Report Visit (sales & customer sama dengan web) untuk role DIREKTUR
+  static String get reportVisitFilter => '$baseUrl/visit_report/filter';
   static String get uploadCheckinImage => '$baseUrl/upload_checkin';
 
   //inventory
@@ -121,6 +123,20 @@ abstract class Api {
   static String get notifikasiPerangkatHapus => '$baseUrl/notifikasi/perangkat/hapus';
   static String get pendampingan => '$baseUrl/pendampingan';
   static String get pendampinganPutuskan => '$baseUrl/pendampingan/putuskan';
+  // VERSI 78: approval jadwal kunjungan (Sales Manager / Sales Support)
+  static String get approvalKunjungan => '$baseUrl/approval_kunjungan';
+  static String get approvalKunjunganJumlah => '$baseUrl/approval_kunjungan/jumlah';
+  static String get approvalKunjunganPutuskan => '$baseUrl/approval_kunjungan/putuskan';
+  static String get approvalKunjunganLokasi => '$baseUrl/approval_kunjungan/lokasi';
+
+  // VERSI 76: quotation (buat dari aplikasi) & approval Sales Manager / Sales Support
+  static String get quotation => '$baseUrl/quotation';
+  static String get quotationMaster => '$baseUrl/quotation/master';
+  static String get quotationCustomer => '$baseUrl/quotation/customer';
+  static String get quotationProduk => '$baseUrl/quotation/produk';
+  static String get quotationSimpan => '$baseUrl/quotation/simpan';
+  static String get quotationApproval => '$baseUrl/quotation/approval';
+  static String get quotationApprovalJumlah => '$baseUrl/quotation/approval/jumlah';
 
   //sales report
   static String get customerAssign => '$baseUrl/list_customer_assigned';
