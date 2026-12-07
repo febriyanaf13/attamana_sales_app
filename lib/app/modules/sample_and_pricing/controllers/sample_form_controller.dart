@@ -35,7 +35,8 @@ class KompetitorBaris {
 /// VERSI 49: form input / edit Sample & Pricing, urutan isian sama dengan form web.
 /// Validasi bisnis (approval, R&D, harga) tetap di web; di sini hanya kelengkapan isian seperti form web.
 class SampleFormController extends GetxController {
-  SampleFormController({this.sampleId});
+  /// VERSI 75: [provider] bisa diganti (widget test dengan provider tiruan); bawaan SampleProvider()
+  SampleFormController({this.sampleId, SampleProvider? provider}) : _provider = provider ?? SampleProvider();
 
   final int? sampleId;
   bool get modeEdit => sampleId != null;
@@ -78,7 +79,15 @@ class SampleFormController extends GetxController {
   var isLoadingKota = false.obs;
   var isSaving = false.obs;
 
-  final _provider = SampleProvider();
+  /// VERSI 75: pesan bila data sample (mode edit) gagal dimuat. Form tidak ditampilkan supaya
+  /// sales tidak menyimpan form kosong yang menimpa data lama.
+  var gagalMuat = ''.obs;
+
+  /// VERSI 75: pertanyaan spesifikasi gagal dimuat (koneksi). Simpan ditahan, karena server menghapus lalu
+  /// menulis ulang semua jawaban: menyimpan tanpa pertanyaan = jawaban spesifikasi lama hilang.
+  var gagalPertanyaan = false.obs;
+
+  final SampleProvider _provider;
 
   @override
   void onInit() {
@@ -89,6 +98,7 @@ class SampleFormController extends GetxController {
 
   Future<void> _awal() async {
     isLoading.value = true;
+    gagalMuat.value = ''; // VERSI 75
     final m = await _provider.getMaster();
     if (m.status.isOk && m.body is Map && m.body['success'] == true) {
       final data = Map<String, dynamic>.from(m.body['data']);
@@ -105,10 +115,21 @@ class SampleFormController extends GetxController {
     isLoading.value = false;
   }
 
+  /// VERSI 75: tombol "Coba lagi" di halaman edit bila data gagal dimuat
+  Future<void> muatUlang() async {
+    if (isLoading.isTrue) return;
+    await _awal();
+  }
+
   Future<void> _muatSample() async {
     final r = await _provider.getDetail(sampleId!);
     if (!(r.status.isOk && r.body is Map && r.body['success'] == true)) {
-      dialogError('Gagal', r.body is Map ? '${r.body['message']}' : 'Data sample tidak dapat dimuat');
+      // VERSI 75: dulu hanya snackbar lalu form kosong tetap tampil dan bisa disimpan (data lama tertimpa)
+      gagalMuat.value = r.status.connectionError
+          ? 'Jaringan internet bermasalah, data sample belum termuat.'
+          : (r.body is Map && '${r.body['message'] ?? ''}'.isNotEmpty
+              ? '${r.body['message']}'
+              : 'Data sample tidak dapat dimuat.');
       return;
     }
     final d = Map<String, dynamic>.from(r.body['data']);
@@ -131,12 +152,9 @@ class SampleFormController extends GetxController {
     tipeBarangId.value = intDari(d['tipe_barang_id']);
     tipeBarang.value = teksDari(d['tipe_barang']);
     await _muatPertanyaan();
-    for (final j in (d['jawaban'] is List ? d['jawaban'] as List : [])) {
-      final q = pertanyaan.firstWhereOrNull((e) => e.id == intDari(j['pertanyaan_id']));
-      if (q == null) continue;
-      q.jawabanId.value = intDari(j['jawaban_id']);
-      q.isian.text = teksDari(j['isian']);
-    }
+    // VERSI 75: jawaban disimpan supaya bisa diisi lagi bila pertanyaan dimuat ulang (lihat muatUlangPertanyaan)
+    _jawabanLama = d['jawaban'] is List ? List.from(d['jawaban'] as List) : [];
+    _isiJawaban(_jawabanLama);
     final komp = (d['kompetitor'] is List ? d['kompetitor'] as List : []);
     if (komp.isNotEmpty) {
       kompetitor.clear();
@@ -154,6 +172,21 @@ class SampleFormController extends GetxController {
     final n = angkaDari(v);
     if (n == 0) return '';
     return n == n.roundToDouble() ? n.round().toString() : n.toString();
+  }
+
+  /// VERSI 75: angka dari isian form -> format server (titik desimal, tanpa pemisah ribuan).
+  /// Dulu harga & target price selalu dibuang titiknya, sehingga nilai desimal dari [_angkaForm]
+  /// (mis. 1500.5) tersimpan menjadi 15005 setiap kali sample diedit; jumlah kamar & estimasi tidak dibersihkan sama sekali.
+  ///   "1.500.000" / "1.500" -> 1500000 / 1500 (titik ribuan)   "1500,5" / "1.500,5" -> 1500.5   "1500.5" -> 1500.5
+  static String angkaKirim(String teks) {
+    var t = teks.trim().replaceAll(' ', '');
+    if (t.isEmpty) return '';
+    if (t.contains(',')) {
+      t = t.replaceAll('.', '').replaceAll(',', '.');
+    } else if (RegExp(r'^\d{1,3}(\.\d{3})+$').hasMatch(t)) {
+      t = t.replaceAll('.', '');
+    }
+    return t;
   }
 
   // ------------------------------------------------------------------ pilihan
@@ -211,13 +244,14 @@ class SampleFormController extends GetxController {
                 return ListView.separated(
                   itemCount: hasil.length,
                   separatorBuilder: (_, __) => const Divider(height: 1, indent: 16, endIndent: 16),
-                  itemBuilder: (_, i) {
+                  itemBuilder: (ctx, i) {
                     final c = hasil[i];
                     return ListTile(
                       title: Text(teksDari(c['nama']), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                       subtitle: Text([teksDari(c['corporate']), teksDari(c['kota'])].where((e) => e.isNotEmpty).join(' • '),
                           style: const TextStyle(fontSize: 12)),
-                      onTap: () => Get.back(result: c),
+                      // VERSI 75: Navigator.pop, bukan Get.back (Get.back hanya menutup snackbar bila ada yang tampil)
+                      onTap: () => Navigator.of(ctx).pop(c),
                     );
                   },
                 );
@@ -284,14 +318,22 @@ class SampleFormController extends GetxController {
     if (intDari(h['id']) == tipeBarangId.value) return;
     tipeBarangId.value = intDari(h['id']);
     tipeBarang.value = teksDari(h['nama_tipe']);
+    _jawabanLama = []; // VERSI 75: jawaban lama milik tipe barang sebelumnya
     await _muatPertanyaan();
   }
 
   Future<void> _muatPertanyaan() async {
     if (tipeBarangId.value == 0) return;
     isLoadingPertanyaan.value = true;
+    gagalPertanyaan.value = false; // VERSI 75
     final r = await _provider.getPertanyaan(tipeBarangId.value);
     isLoadingPertanyaan.value = false;
+    if (!(r.status.isOk && r.body is Map && r.body['data'] is List)) {
+      // VERSI 75: tandai gagal (bukan "tidak ada pertanyaan"), simpan ditahan sampai berhasil dimuat ulang
+      pertanyaan.clear();
+      gagalPertanyaan.value = true;
+      return;
+    }
     if (r.status.isOk && r.body is Map && r.body['data'] is List) {
       pertanyaan.value = (r.body['data'] as List).map((e) {
         final m = Map<String, dynamic>.from(e);
@@ -303,6 +345,27 @@ class SampleFormController extends GetxController {
           pilihan: pilihan,
         );
       }).toList();
+    }
+  }
+
+  /// VERSI 75: tombol "Muat ulang" di bagian Spesifikasi bila pertanyaan gagal dimuat.
+  /// Pada mode edit, jawaban lama diisi lagi dari data sample.
+  Future<void> muatUlangPertanyaan() async {
+    if (isLoadingPertanyaan.isTrue) return;
+    await _muatPertanyaan();
+    if (!gagalPertanyaan.value) _isiJawaban(_jawabanLama);
+  }
+
+  /// VERSI 75: jawaban spesifikasi sample yang sedang diedit (dipakai lagi saat pertanyaan dimuat ulang)
+  List _jawabanLama = [];
+
+  void _isiJawaban(List jawaban) {
+    for (final j in jawaban) {
+      if (j is! Map) continue;
+      final q = pertanyaan.firstWhereOrNull((e) => e.id == intDari(j['pertanyaan_id']));
+      if (q == null) continue;
+      q.jawabanId.value = intDari(j['jawaban_id']);
+      q.isian.text = teksDari(j['isian']);
     }
   }
 
@@ -339,24 +402,35 @@ class SampleFormController extends GetxController {
 
   // ------------------------------------------------------------------ simpan
 
-  Future<void> simpan() async {
+  /// VERSI 75: mengembalikan pesan sukses dari server (null bila gagal / belum lengkap).
+  /// Halaman ditutup oleh view dengan Navigator.pop: dulu `Get.back(result: true)` di sini hanya menutup
+  /// snackbar bila masih ada yang tampil (mis. "Belum lengkap" dari tekan Simpan sebelumnya), sehingga
+  /// sample sudah tersimpan tetapi form tetap terbuka dan daftar tidak diperbarui.
+  Future<String?> simpan() async {
+    if (isSaving.isTrue) return null;
+    if (modeEdit && gagalMuat.value.isNotEmpty) return null; // VERSI 75: data lama belum termuat
+    if (gagalPertanyaan.isTrue || isLoadingPertanyaan.isTrue) {
+      // VERSI 75: tanpa daftar pertanyaan, jawaban spesifikasi di server akan terhapus
+      dialogWarning('Spesifikasi belum termuat', 'Pertanyaan spesifikasi belum termuat. Ketuk "Muat ulang" di bagian Spesifikasi lalu simpan lagi.');
+      return null;
+    }
     final valid = formKey.currentState?.validate() ?? false;
     if (!valid) {
       dialogWarning('Belum lengkap', 'Periksa isian yang ditandai merah.');
-      return;
+      return null;
     }
     if (tipeCustomer.value == 'EXISTING' && customerId.value == 0) {
       dialogWarning('Belum lengkap', 'Pilih customer existing.');
-      return;
+      return null;
     }
     for (final q in pertanyaan) {
       if (q.pilihanGanda && q.jawabanId.value == 0) {
         dialogWarning('Spesifikasi belum lengkap', 'Pilih jawaban untuk "${q.pertanyaan}".');
-        return;
+        return null;
       }
       if (q.perluIsian && q.isian.text.trim().isEmpty) {
         dialogWarning('Spesifikasi belum lengkap', 'Isi jawaban untuk "${q.pertanyaan}".');
-        return;
+        return null;
       }
     }
 
@@ -369,7 +443,7 @@ class SampleFormController extends GetxController {
         .toList();
     final komp = kompetitor
         .where((k) => k.nama.text.trim().isNotEmpty)
-        .map((k) => {'nama_kompetitor': k.nama.text.trim(), 'harga': k.harga.text.trim().replaceAll('.', '').replaceAll(',', '.')})
+        .map((k) => {'nama_kompetitor': k.nama.text.trim(), 'harga': angkaKirim(k.harga.text)}) // VERSI 75
         .toList();
 
     final body = FormData({
@@ -383,10 +457,10 @@ class SampleFormController extends GetxController {
       'state': provinsi.value,
       'city': kota.value,
       'lokasi_hotel': cLokasi.text.trim(),
-      'jumlah_kamar': cJumlahKamar.text.trim(),
+      'jumlah_kamar': angkaKirim(cJumlahKamar.text), // VERSI 75
       'tipe_barang_id': '${tipeBarangId.value}',
-      'estimasi_pemakaian_perbulan': cEstimasi.text.trim(),
-      'target_price': cTarget.text.trim().replaceAll('.', '').replaceAll(',', '.'),
+      'estimasi_pemakaian_perbulan': angkaKirim(cEstimasi.text), // VERSI 75
+      'target_price': angkaKirim(cTarget.text), // VERSI 75
       'payment_terms': paymentTerm.value,
       'pic_detail': cPic.text.trim(),
       'kontak_pic': cKontakPic.text.trim(),
@@ -406,8 +480,7 @@ class SampleFormController extends GetxController {
     isSaving.value = false;
     final b = r.body;
     if (r.status.isOk && b is Map && b['success'] == true) {
-      Get.back(result: true);
-      dialogSuccess('Berhasil', '${b['message']}');
+      return '${b['message'] ?? 'Data sample berhasil disimpan'}'; // VERSI 75: halaman ditutup oleh view
     } else if (r.status.connectionError) {
       dialogError('Tidak ada koneksi', 'Jaringan internet bermasalah, silahkan coba lagi.');
     } else if (r.status.isServerError) {
@@ -415,6 +488,7 @@ class SampleFormController extends GetxController {
     } else {
       dialogWarning('Gagal disimpan', b is Map ? '${b['message'] ?? b['status'] ?? 'Data sample gagal disimpan'}' : 'Data sample gagal disimpan');
     }
+    return null;
   }
 
   String _ekstensi(String path) {

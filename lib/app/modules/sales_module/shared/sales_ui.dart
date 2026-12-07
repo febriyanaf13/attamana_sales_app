@@ -439,6 +439,9 @@ class SalesKosong extends StatelessWidget {
 }
 
 /// Pilihan dari daftar dalam bottom sheet dengan pencarian lokal.
+/// VERSI 75: bottom sheet ditutup dengan Navigator.pop (bukan Get.back). Di GetX 4.6.6, bila masih ada snackbar
+/// yang tampil (mis. "Belum lengkap" / "Berhasil", tampil 5 detik), Get.back() hanya menutup snackbar:
+/// pilihan yang diketuk tidak masuk ke form dan sheet tetap terbuka (lihat juga VERSI 59).
 Future<T?> pilihDariDaftar<T>({
   required String judul,
   required List<T> data,
@@ -447,7 +450,7 @@ Future<T?> pilihDariDaftar<T>({
 }) {
   final cari = ''.obs;
   return Get.bottomSheet<T>(
-    Container(
+    Builder(builder: (sheet) => Container(
       height: Get.height * 0.75,
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -464,7 +467,7 @@ Future<T?> pilihDariDaftar<T>({
                 Expanded(
                   child: Text(judul, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: kSlate900)),
                 ),
-                IconButton(onPressed: () => Get.back(), icon: const Icon(Icons.close_rounded)),
+                IconButton(onPressed: () => Navigator.of(sheet).pop(), icon: const Icon(Icons.close_rounded)), // VERSI 75
               ],
             ),
           ),
@@ -499,14 +502,14 @@ Future<T?> pilihDariDaftar<T>({
                 itemBuilder: (_, i) => ListTile(
                   title: Text(label(hasil[i]), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                   subtitle: subLabel == null ? null : Text(subLabel(hasil[i]), style: const TextStyle(fontSize: 12)),
-                  onTap: () => Get.back(result: hasil[i]),
+                  onTap: () => Navigator.of(sheet).pop(hasil[i]), // VERSI 75
                 ),
               );
             }),
           ),
         ],
       ),
-    ),
+    )),
     isScrollControlled: true,
   );
 }

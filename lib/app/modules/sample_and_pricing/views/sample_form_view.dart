@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../components/custom_dialog.dart';
 import '../../../style/colors.dart';
 import '../../sales_module/shared/sales_ui.dart';
 import '../controllers/sample_form_controller.dart';
@@ -11,6 +12,15 @@ import '../controllers/sample_form_controller.dart';
 /// tipe barang, estimasi pemakaian, target price, payment term, existing supplier, PIC, foto, note, lalu spesifikasi.
 class SampleFormView extends GetView<SampleFormController> {
   const SampleFormView({Key? key}) : super(key: key);
+
+  /// VERSI 75: halaman ditutup dengan Navigator.pop (bukan Get.back di controller). Get.back() di GetX 4.6.6
+  /// hanya menutup snackbar bila masih ada yang tampil, sehingga form tidak tertutup setelah tersimpan.
+  Future<void> _simpan(BuildContext context) async {
+    final pesan = await controller.simpan();
+    if (pesan == null || !context.mounted) return;
+    Navigator.of(context).pop(true);
+    dialogSuccess('Berhasil', pesan);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +35,33 @@ class SampleFormView extends GetView<SampleFormController> {
       body: Obx(() {
         if (controller.isLoading.isTrue) {
           return const Center(child: CircularProgressIndicator(color: kPrimaryColor));
+        }
+        // VERSI 75: data sample gagal dimuat -> jangan tampilkan form kosong (bisa tersimpan & menimpa data lama)
+        if (controller.gagalMuat.value.isNotEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.cloud_off_rounded, size: 56, color: kSlate500),
+                  const SizedBox(height: 12),
+                  const Text('Data sample belum termuat',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: kSlate900)),
+                  const SizedBox(height: 6),
+                  Text(controller.gagalMuat.value,
+                      textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: kSlate500)),
+                  const SizedBox(height: 16),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(backgroundColor: kPrimaryColor, foregroundColor: Colors.white),
+                    onPressed: controller.muatUlang,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Coba lagi'),
+                  ),
+                ],
+              ),
+            ),
+          );
         }
         return Form(
           key: controller.formKey,
@@ -247,6 +284,24 @@ class SampleFormView extends GetView<SampleFormController> {
                 if (controller.isLoadingPertanyaan.isTrue) {
                   return const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(color: kPrimaryColor)));
                 }
+                // VERSI 75: pertanyaan gagal dimuat (koneksi) -> tombol muat ulang, simpan ditahan
+                if (controller.gagalPertanyaan.isTrue) {
+                  return SalesCard(
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text('Pertanyaan spesifikasi gagal dimuat. Periksa koneksi lalu muat ulang.',
+                              style: TextStyle(fontSize: 12.5, color: kMerah, fontWeight: FontWeight.w600)),
+                        ),
+                        TextButton.icon(
+                          onPressed: controller.muatUlangPertanyaan,
+                          icon: const Icon(Icons.refresh_rounded, size: 18),
+                          label: const Text('Muat ulang'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
                 if (controller.pertanyaan.isEmpty) {
                   return const SalesCard(
                     child: Text('Tidak ada pertanyaan spesifikasi untuk tipe barang ini.', style: TextStyle(fontSize: 12.5, color: kSlate500)),
@@ -260,7 +315,7 @@ class SampleFormView extends GetView<SampleFormController> {
           ),
         );
       }),
-      bottomNavigationBar: Obx(() => controller.isLoading.isTrue
+      bottomNavigationBar: Obx(() => controller.isLoading.isTrue || controller.gagalMuat.value.isNotEmpty // VERSI 75
           ? const SizedBox()
           : SafeArea(
               child: Padding(
@@ -273,7 +328,7 @@ class SampleFormView extends GetView<SampleFormController> {
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
-                    onPressed: controller.isSaving.isTrue ? null : controller.simpan,
+                    onPressed: controller.isSaving.isTrue ? null : () => _simpan(context), // VERSI 75
                     icon: controller.isSaving.isTrue
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                         : const Icon(Icons.send_rounded),
