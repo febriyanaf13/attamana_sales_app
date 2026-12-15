@@ -15,6 +15,18 @@ class NotificationView extends GetView<NotificationController> {
     if (tipe == 'SO_SIAP_KIRIM') return Icons.local_shipping_rounded;
     if (tipe == 'SO_DITOLAK' || tipe == 'SO_BATAL') return Icons.report_gmailerrorred_rounded;
     if (tipe.startsWith('SLA')) return Icons.alarm_rounded;
+    // VERSI 84
+    if (tipe == 'SO_STOK_DIPINDAH') return Icons.swap_horiz_rounded;
+    if (tipe == 'SO_TERLAMBAT' || tipe == 'SO_BERISIKO' || tipe == 'KOMPLAIN_SLA') return Icons.alarm_rounded;
+    if (tipe == 'SO_JADWAL') return Icons.event_repeat_rounded;
+    if (tipe == 'SO_KIRIM') return Icons.local_shipping_rounded;
+    if (tipe == 'KONFIRMASI_TERIMA') return Icons.inventory_rounded;
+    if (tipe == 'PELANGGAN_DORMANT' || tipe == 'PELANGGAN_TIDAK_ORDER') return Icons.trending_down_rounded;
+    if (tipe == 'ONBOARDING' || tipe == 'PELANGGAN_ASSIGN' || tipe == 'LEAD_ASSIGN') return Icons.person_add_alt_1_rounded;
+    if (tipe == 'AGREEMENT') return Icons.description_rounded;
+    if (tipe == 'SURVEI') return Icons.sentiment_dissatisfied_rounded;
+    if (tipe == 'HR_PENGUMUMAN') return Icons.campaign_rounded;
+    if (tipe == 'HR_SLIP') return Icons.receipt_rounded;
     switch (kategori) {
       case 'SO':
         return Icons.receipt_long_rounded;
@@ -26,6 +38,13 @@ class NotificationView extends GetView<NotificationController> {
         return Icons.science_rounded;
       case 'QUOTATION': // VERSI 76
         return Icons.request_quote_rounded;
+      // VERSI 84
+      case 'KOMPLAIN':
+        return Icons.support_agent_rounded;
+      case 'PELANGGAN':
+        return Icons.storefront_rounded;
+      case 'HR':
+        return Icons.badge_rounded;
       default:
         return Icons.notifications_rounded;
     }
@@ -36,6 +55,12 @@ class NotificationView extends GetView<NotificationController> {
     if (tipe == 'SO_DISETUJUI' || tipe == 'SO_SIAP_KIRIM') return kHijau;
     if (tipe.startsWith('SLA') || tipe.startsWith('ESKALASI')) return kOranye;
     if (kategori == 'PENDAMPINGAN') return kUngu;
+    // VERSI 84
+    if (tipe == 'SO_STOK_DIPINDAH' || tipe == 'SO_TERLAMBAT' || tipe == 'PELANGGAN_DORMANT' || tipe == 'SURVEI') return kMerah;
+    if (tipe == 'SO_BERISIKO' || tipe == 'KOMPLAIN_SLA' || tipe == 'PELANGGAN_TIDAK_ORDER' || tipe == 'AGREEMENT') return kOranye;
+    if (tipe == 'SO_KIRIM' || tipe == 'QUOTATION_HASIL' || tipe == 'ONBOARDING') return kHijau;
+    if (kategori == 'KOMPLAIN') return kMerah;
+    if (kategori == 'HR') return kUngu;
     return kBiru;
   }
 

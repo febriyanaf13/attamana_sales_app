@@ -13,6 +13,8 @@ import '../modules/approval_kunjungan/views/approval_kunjungan_menu.dart';
 import '../modules/approval_kunjungan/views/approval_kunjungan_view.dart';
 import '../modules/notification/controllers/notification_controller.dart';
 import '../modules/notification/providers/notifikasi_provider.dart';
+// VERSI 84: detail notifikasi SOP CS
+import '../modules/notification/views/notifikasi_detail_view.dart';
 import '../modules/pendampingan/views/pendampingan_view.dart';
 // VERSI 76: quotation
 import '../modules/quotation/controllers/quotation_approval_controller.dart';
@@ -267,6 +269,30 @@ class NotifikasiService extends GetxService {
         break;
       case 'QUOTATION':
         Get.to(() => QuotationDetailView(quotationId: id));
+        break;
+      // VERSI 84: komplain, discrepancy, info pelanggan, review akun, pengumuman -> halaman detail (hanya baca)
+      case 'KOMPLAIN':
+      case 'DISCREPANCY':
+      case 'PELANGGAN':
+      case 'REVIEW_AKUN':
+      case 'PENGUMUMAN':
+        if (id > 0) Get.to(() => NotifikasiDetailView(halaman: halaman, id: id));
+        break;
+      case 'LEAD':
+        Get.toNamed(Routes.LEAD);
+        break;
+      // VERSI 84: hasil approval HR -> menu HR yang sudah ada
+      case 'CUTI':
+        Get.toNamed(Routes.CUTI);
+        break;
+      case 'LEMBUR':
+        Get.toNamed(Routes.LEMBUR);
+        break;
+      case 'KASBON':
+        Get.toNamed(Routes.KASBON);
+        break;
+      case 'SLIP_GAJI':
+        Get.toNamed(Routes.SLIP_GAJI);
         break;
       default:
         break;

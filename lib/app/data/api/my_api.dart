@@ -121,6 +121,8 @@ abstract class Api {
   static String get notifikasiBaca => '$baseUrl/notifikasi/baca';
   static String get notifikasiPerangkat => '$baseUrl/notifikasi/perangkat';
   static String get notifikasiPerangkatHapus => '$baseUrl/notifikasi/perangkat/hapus';
+  // VERSI 84: detail notifikasi SOP CS (komplain, discrepancy, pelanggan, review akun, pengumuman)
+  static String get notifikasiDetail => '$baseUrl/notifikasi/detail';
   static String get pendampingan => '$baseUrl/pendampingan';
   static String get pendampinganPutuskan => '$baseUrl/pendampingan/putuskan';
   // VERSI 78: approval jadwal kunjungan (Sales Manager / Sales Support)

@@ -16,7 +16,7 @@ class NotifikasiProvider extends ApiClient {
 
   String get userId => '${storage.read(kUserId)}';
 
-  /// daftar notifikasi. status: 'belum' | '' ; kategori: SO | PENDAMPINGAN | ACTIVITY | SAMPLE | ''
+  /// daftar notifikasi. status: 'belum' | '' ; kategori: SO | PENDAMPINGAN | ACTIVITY | SAMPLE | QUOTATION | KOMPLAIN | PELANGGAN | HR | ''
   Future<Response> getList({int page = 1, String status = '', String kategori = ''}) =>
       get(Api.notifikasi, headers: headers, query: {
         'userid': userId,
@@ -25,6 +25,10 @@ class NotifikasiProvider extends ApiClient {
         if (status.isNotEmpty) 'status': status,
         if (kategori.isNotEmpty) 'kategori': kategori,
       });
+
+  /// VERSI 84: detail hanya-baca. halaman: KOMPLAIN | DISCREPANCY | PELANGGAN | REVIEW_AKUN | PENGUMUMAN
+  Future<Response> getDetail(String halaman, int id) =>
+      get(Api.notifikasiDetail, headers: headers, query: {'userid': userId, 'halaman': halaman, 'id': '$id'});
 
   Future<Response> getJumlah() => get(Api.notifikasiJumlah, headers: headers, query: {'userid': userId});
 
